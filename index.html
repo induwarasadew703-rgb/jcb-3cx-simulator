@@ -1,0 +1,2947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>JCB 3CX Realistic Backhoe Loader Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body, html {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background-color: #090c10;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #f8fafc;
+    }
+    .font-hud {
+      font-family: "Segoe UI", "Roboto Condensed", Arial, sans-serif;
+      letter-spacing: 0.04em;
+    }
+    #game-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1;
+    }
+    .glass-panel {
+      background: rgba(11, 15, 23, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 35px rgba(0, 0, 0, 0.6);
+    }
+    .gta-radar {
+      width: 148px; height: 148px;
+      border-radius: 50%;
+      border: 3px solid rgba(245, 158, 11, 0.9);
+      background: rgba(12, 18, 30, 0.92);
+      box-shadow: 0 0 28px rgba(0,0,0,0.85), inset 0 0 18px rgba(0,0,0,0.9);
+      overflow: hidden;
+    }
+    input[type=range] {
+      -webkit-appearance: none; width: 100%; background: transparent;
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+      width: 100%; height: 5px; cursor: pointer;
+      background: rgba(255,255,255,0.22); border-radius: 999px;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      height: 15px; width: 15px; border-radius: 50%;
+      background: #f59e0b; cursor: pointer; -webkit-appearance: none;
+      margin-top: -5px; box-shadow: 0 0 8px rgba(245, 158, 11, 0.9);
+    }
+    .btn-active {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+      color: #090d16 !important;
+      font-weight: 700;
+      border-color: #fbbf24 !important;
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.45);
+    }
+    .warn-blink {
+      animation: pulseWarn 0.75s infinite alternate;
+    }
+    @keyframes pulseWarn {
+      from { opacity: 0.45; }
+      to { opacity: 1; box-shadow: 0 0 12px rgba(239, 68, 68, 0.85); }
+    }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: rgba(245, 158, 11, 0.55); border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+  <!-- 3D Viewport Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- WebGL Error Fallback Banner (Hidden unless WebGL fails) -->
+  <div id="webgl-error" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950 p-6 text-center">
+    <div class="max-w-md rounded-2xl bg-slate-900 border border-red-500/50 p-6">
+      <h2 class="text-xl font-bold text-red-400 mb-2">3D Graphics Initialization Issue</h2>
+      <p id="webgl-error-text" class="text-sm text-slate-300 mb-4">Unable to initialize WebGL 3D context in this browser frame.</p>
+      <button onclick="location.reload()" class="px-4 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold text-sm cursor-pointer">Reload Simulator</button>
+    </div>
+  </div>
+
+  <!-- Start / Audio Unlock Overlay (Semi-transparent so 3D JCB is visible live behind it) -->
+  <div id="start-overlay" class="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
+    <div class="glass-panel max-w-2xl w-full rounded-2xl p-6 sm:p-7 text-center border border-amber-500/40">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-400 text-xs font-semibold tracking-wider uppercase mb-2">
+        <span>JCB 3CX Heavy Equipment Simulation</span>
+      </div>
+      <h1 class="font-hud text-3xl sm:text-5xl font-bold tracking-wide text-white mb-2">
+        JCB 3CX <span class="text-amber-500">PRO 3D</span>
+      </h1>
+      <p class="text-slate-200 text-xs sm:text-sm mb-4 leading-relaxed">
+        Authentic hydraulic physics, independent ground-lifting stabilizer jacks, panoramic front road &amp; 180° rear backhoe cabin views, live analog/digital meter board, and turbo-diesel sound synthesis.
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left text-xs mb-5">
+        <div class="bg-slate-900/90 p-3.5 rounded-xl border border-slate-700/80">
+          <div class="text-amber-400 font-bold text-sm mb-1">JCB 3CX Backhoe Loader</div>
+          <div class="text-slate-300 space-y-0.5">
+            <div>• Independent Left/Right Jacks (Lifts chassis off ground)</div>
+            <div>• Front 4-in-1 Loader Lift, Tilt &amp; Clamshell Jaw</div>
+            <div>• Rear Side-Shift, 180° Swing, Boom, Stick &amp; Bucket</div>
+            <div>• Front Road View (C) &amp; 180° Rear Backhoe View (V)</div>
+          </div>
+        </div>
+        <div class="bg-slate-900/90 p-3.5 rounded-xl border border-slate-700/80">
+          <div class="text-amber-400 font-bold text-sm mb-1">2. Heavy Crawler Excavator</div>
+          <div class="text-slate-300 space-y-0.5">
+            <div>• Heavy Dual-Track Undercarriage &amp; Differential Steer</div>
+            <div>• Continuous 360° Cabin Swing &amp; Counterweight</div>
+            <div>• Dynamic Hydraulic Cylinders &amp; Toothed Bucket</div>
+            <div>• Dig Soil Mounds &amp; Load Dump Truck for Cash</div>
+          </div>
+        </div>
+      </div>
+      <button id="start-btn" class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-hud font-bold text-xl tracking-wider uppercase shadow-lg shadow-amber-500/30 transition transform active:scale-95 cursor-pointer">
+        Start Engine &amp; Enter Cab
+      </button>
+    </div>
+  </div>
+
+  <!-- Top HUD Bar: Vehicle Selector, Missions, Camera & Environment -->
+  <div class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Vehicle Switcher -->
+    <div class="glass-panel rounded-xl p-1.5 flex items-center gap-1.5 pointer-events-auto">
+      <button onclick="selectMachine(0)" id="btn-mach-0" class="btn-active px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-transparent transition cursor-pointer">
+        JCB 3CX Backhoe
+      </button>
+    </div>
+
+    <!-- Mission & Earnings Banner -->
+    <div class="glass-panel rounded-xl px-4 py-2 flex items-center gap-3 sm:gap-4 pointer-events-auto">
+      <div>
+        <div class="text-[10px] uppercase tracking-wider text-amber-400 font-bold">Job Mode</div>
+        <select id="mission-select" onchange="changeMission(this.value)" class="bg-transparent text-xs sm:text-sm font-bold text-white focus:outline-none cursor-pointer">
+          <option value="freeroam" class="bg-slate-900">Open World Free Roam</option>
+          <option value="loading" class="bg-slate-900">Dump Truck Soil Loading</option>
+          <option value="trench" class="bg-slate-900">Roadside Trench Excavation</option>
+        </select>
+      </div>
+      <div class="h-7 w-[1px] bg-white/15"></div>
+      <div class="text-xs">
+        <div class="text-slate-400">Objective</div>
+        <div id="mission-text" class="font-semibold text-emerald-400">Operate &amp; Drive on Highway/Site</div>
+      </div>
+      <div class="h-7 w-[1px] bg-white/15 hidden md:block"></div>
+      <div class="hidden md:block text-xs">
+        <div class="text-slate-400">Site Cash</div>
+        <div class="font-hud font-bold text-base text-emerald-400">$<span id="cash-val">1,250</span></div>
+      </div>
+      <div class="h-7 w-[1px] bg-white/15 hidden sm:block"></div>
+      <div class="hidden sm:block text-xs">
+        <div class="text-slate-400">Bucket Soil</div>
+        <div class="font-hud font-bold text-base text-amber-400"><span id="load-pct">0</span>%</div>
+      </div>
+    </div>
+
+    <!-- Camera Views, Beacon, Lights, Time & Audio -->
+    <div class="glass-panel rounded-xl p-1.5 flex items-center gap-1.5 pointer-events-auto">
+      <button onclick="cycleCamera()" id="btn-cam" class="px-3 py-2 rounded-lg text-xs font-semibold bg-amber-500/20 border border-amber-500/40 hover:bg-amber-500/30 text-amber-300 transition cursor-pointer" title="Shortcut: 5">
+        Cam: Orbit
+      </button>
+      <button onclick="toggleRearCabView()" id="btn-rear-cam" class="px-3 py-2 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition cursor-pointer" title="Shortcut: V">
+        Rear Backhoe View
+      </button>
+      <button onclick="toggleBeacon()" id="btn-beacon" class="px-2.5 py-2 rounded-lg text-xs font-semibold bg-amber-500/25 text-amber-300 border border-amber-500/40 transition cursor-pointer" title="Beacon (B)">
+        Beacon
+      </button>
+      <button onclick="toggleLights()" id="btn-lights" class="px-2.5 py-2 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition cursor-pointer" title="Work Lights (X)">
+        Lights
+      </button>
+      <button onclick="toggleWiper()" id="btn-wiper" class="px-2.5 py-2 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition cursor-pointer" title="Wiper (P)">
+        Wiper: OFF
+      </button>
+      <button onclick="toggleRain()" id="btn-rain" class="px-2.5 py-2 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition cursor-pointer" title="Rainy Mode (R)">
+        Rain: OFF
+      </button>
+      <button onclick="cycleWeatherTime()" id="btn-time" class="px-2.5 py-2 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition cursor-pointer">
+        Day
+      </button>
+      <button onclick="toggleAudio()" id="btn-audio" class="px-2.5 py-2 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition cursor-pointer">
+        Audio: ON
+      </button>
+    </div>
+  </div>
+
+  <!-- Luminous Job Board -->
+  <div id="task-board" class="fixed top-24 left-3 z-20 w-64 glass-panel rounded-xl p-3 border border-emerald-400/40 pointer-events-none">
+    <div class="text-[11px] font-black tracking-widest text-emerald-300 mb-2">✦ CONTRACT TASKS / CREDITS</div>
+    <div id="task-load" class="text-xs text-slate-200 mb-1">◉ Load dump truck — 0/100% <span class="text-amber-300">+$700</span></div>
+    <div id="task-trench" class="text-xs text-slate-200 mb-1">◉ Excavate trench — 0/100 <span class="text-amber-300">+$500</span></div>
+    <div id="task-fuel" class="text-xs text-slate-200">◉ Refuel JCB — <span class="text-amber-300">+$250</span></div>
+  </div>
+
+  <!-- Toast Notification Box -->
+  <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div class="glass-panel px-5 py-2 rounded-full border border-amber-500/60 text-amber-300 text-xs sm:text-sm font-semibold shadow-2xl">
+      <span id="toast-msg">Hydraulic Stabilizers Deployed</span>
+    </div>
+  </div>
+
+  <!-- Bottom Left: Circular Site Radar Minimap -->
+  <div class="fixed bottom-3 left-3 z-20 flex items-end gap-3 pointer-events-none">
+    <div class="gta-radar relative pointer-events-auto">
+      <canvas id="minimap-canvas" width="148" height="148"></canvas>
+      <div class="absolute bottom-1.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded bg-slate-950/85 text-[9px] font-bold tracking-widest uppercase text-amber-400">
+        N • RADAR
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Center: REALISTIC HEAVY MACHINERY METER BOARD / INSTRUMENT CLUSTER -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 hidden lg:flex items-center gap-3 glass-panel rounded-2xl px-4 py-2.5 border border-white/15 pointer-events-auto">
+    <canvas id="meter-canvas" width="230" height="92"></canvas>
+
+    <div class="flex flex-col justify-between h-[88px] border-l border-white/10 pl-3 text-xs">
+      <div class="flex items-center gap-2">
+        <div id="gear-ind" class="w-8 h-8 rounded-lg bg-slate-900 border border-amber-500/50 flex items-center justify-center font-hud font-bold text-lg text-amber-400">
+          N
+        </div>
+        <div>
+          <div class="text-[10px] text-slate-400 uppercase">Drive Mode</div>
+          <button onclick="toggle4WD()" id="btn-4wd" class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold text-[11px] cursor-pointer">
+            4WD LOCK: ON
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <span id="lamp-jack" class="px-2 py-0.5 rounded bg-slate-800 text-slate-500 font-bold text-[10px] border border-white/5">
+          JACK LOCK
+        </span>
+        <span id="lamp-oil" class="px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-400 font-bold text-[10px] border border-emerald-500/30">
+          HYD <span id="hud-psi">2650</span> PSI
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Right: Collapsible Hydraulic, Jack & Drive Control Deck -->
+  <div class="fixed bottom-3 right-3 z-20 w-72 sm:w-80 glass-panel rounded-2xl p-3 pointer-events-auto max-h-[68vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-white/10">
+      <span id="panel-machine-title" class="font-hud font-bold text-sm sm:text-base text-amber-400 tracking-wide uppercase">
+        JCB 3CX Hydraulics
+      </span>
+      <div class="flex items-center gap-1">
+        <button onclick="soundEngine.playHorn()" class="text-[11px] px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 border border-amber-500/40 cursor-pointer" title="Horn (H)">
+          Horn
+        </button>
+        <button onclick="resetMachinePosition()" class="text-[11px] px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer">
+          Reset
+        </button>
+        <button onclick="toggleControlsPanel()" id="btn-collapse" class="text-[11px] px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer">
+          Hide
+        </button>
+      </div>
+    </div>
+
+    <div id="controls-body">
+      <!-- Dynamic Hydraulic Sliders & Outrigger Jack Controls -->
+      <div id="hydraulic-controls" class="space-y-2 text-xs"></div>
+
+      <!-- Drive & Action Touch Pads -->
+      <div class="mt-2.5 pt-2 border-t border-white/10">
+        <div class="grid grid-cols-3 gap-1.5 text-center text-xs font-bold">
+          <button onmousedown="setDriveInput('left',1)" onmouseup="setDriveInput('left',0)" ontouchstart="setDriveInput('left',1)" ontouchend="setDriveInput('left',0)" class="py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 active:bg-amber-500 active:text-slate-950 border border-white/10">Left (A)</button>
+          <button onmousedown="setDriveInput('fwd',1)" onmouseup="setDriveInput('fwd',0)" ontouchstart="setDriveInput('fwd',1)" ontouchend="setDriveInput('fwd',0)" class="py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 active:bg-amber-500 active:text-slate-950 border border-white/10">Fwd (W)</button>
+          <button onmousedown="setDriveInput('right',1)" onmouseup="setDriveInput('right',0)" ontouchstart="setDriveInput('right',1)" ontouchend="setDriveInput('right',0)" class="py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 active:bg-amber-500 active:text-slate-950 border border-white/10">Right (D)</button>
+          <button onclick="triggerSpecialAction()" id="btn-special" class="py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 col-span-2 cursor-pointer">
+            Space: Both Jacks Down/Up
+          </button>
+          <button onmousedown="setDriveInput('rev',1)" onmouseup="setDriveInput('rev',0)" ontouchstart="setDriveInput('rev',1)" ontouchend="setDriveInput('rev',0)" class="py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 active:bg-amber-500 active:text-slate-950 border border-white/10">Rev (S)</button>
+        </div>
+        <div class="mt-1.5 text-[10px] text-slate-400 leading-tight">
+          <strong class="text-slate-300">Keys:</strong> WASD Drive • 1-4 Gears • I/K Loader • U/O Rear Boom • T/G Dipper Arm • J/L Swing • Q/C Side-Shift • X Lights • E Refuel • H Horn
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('error', (ev) => {
+      console.error('Global error:', ev.message, ev.filename, ev.lineno);
+    });
+    window.addEventListener('DOMContentLoaded', () => {
+      // 0. Verify Three.js & WebGL availability immediately
+      if (typeof THREE === 'undefined') {
+        document.getElementById('webgl-error').classList.remove('hidden');
+        document.getElementById('webgl-error-text').textContent = 'Three.js library failed to load. Please check your internet connection and reload.';
+        return;
+      }
+
+      const canvas = document.getElementById('game-canvas');
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      } catch (err) {
+        document.getElementById('webgl-error').classList.remove('hidden');
+        document.getElementById('webgl-error-text').textContent = 'WebGL context could not be created: ' + err.message;
+        return;
+      }
+
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+
+      /**
+       * ============================================================================
+       * 1. REALISTIC PBR PROCEDURAL TEXTURES (BUMP, ROUGHNESS & DIFFUSE MAPS)
+       * ============================================================================
+       */
+      function createProceduralTexture(type) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+
+        if (type === 'asphalt') {
+          ctx.fillStyle = '#23272e';
+          ctx.fillRect(0, 0, 512, 512);
+          for (let i = 0; i < 20000; i++) {
+            const v = 26 + Math.random() * 32;
+            ctx.fillStyle = `rgb(${v},${v},${v + 3})`;
+            ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+          }
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(14, 0, 8, 512);
+          ctx.fillRect(490, 0, 8, 512);
+          ctx.fillStyle = '#eab308';
+          ctx.fillRect(248, 0, 6, 512);
+          ctx.fillRect(258, 0, 6, 512);
+        } else if (type === 'dirt') {
+          ctx.fillStyle = '#5a4129';
+          ctx.fillRect(0, 0, 512, 512);
+          for (let i = 0; i < 22000; i++) {
+            const r = 72 + Math.random() * 48;
+            const g = 50 + Math.random() * 36;
+            const b = 28 + Math.random() * 24;
+            ctx.fillStyle = `rgb(${r},${g},${b})`;
+            const sz = 1 + Math.random() * 3.5;
+            ctx.fillRect(Math.random() * 512, Math.random() * 512, sz, sz);
+          }
+        } else if (type === 'dirtBump') {
+          ctx.fillStyle = '#808080';
+          ctx.fillRect(0, 0, 512, 512);
+          for (let i = 0; i < 15000; i++) {
+            const v = Math.floor(Math.random() * 255);
+            ctx.fillStyle = `rgb(${v},${v},${v})`;
+            ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+          }
+        } else if (type === 'tireTread') {
+          ctx.fillStyle = '#14171c';
+          ctx.fillRect(0, 0, 512, 512);
+          ctx.fillStyle = '#262b33';
+          for (let y = 0; y < 512; y += 42) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(240, y + 26);
+            ctx.lineTo(240, y + 44);
+            ctx.lineTo(0, y + 18);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(512, y + 20);
+            ctx.lineTo(272, y + 46);
+            ctx.lineTo(272, y + 64);
+            ctx.lineTo(512, y + 38);
+            ctx.fill();
+          }
+        } else if (type === 'concrete') {
+          ctx.fillStyle = '#828894';
+          ctx.fillRect(0, 0, 512, 512);
+          for (let i = 0; i < 12000; i++) {
+            const v = 112 + Math.random() * 38;
+            ctx.fillStyle = `rgb(${v},${v},${v})`;
+            ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+          }
+          ctx.strokeStyle = 'rgba(35,38,45,0.4)';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(2, 2, 508, 508);
+        } else if (type === 'hazard') {
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(0, 0, 512, 512);
+          ctx.fillStyle = '#111827';
+          for (let i = -512; i < 1024; i += 64) {
+            ctx.beginPath();
+            ctx.moveTo(i, 0);
+            ctx.lineTo(i + 32, 0);
+            ctx.lineTo(i - 224, 512);
+            ctx.lineTo(i - 256, 512);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      const textures = {
+        asphalt: createProceduralTexture('asphalt'),
+        dirt: createProceduralTexture('dirt'),
+        dirtBump: createProceduralTexture('dirtBump'),
+        tireTread: createProceduralTexture('tireTread'),
+        concrete: createProceduralTexture('concrete'),
+        hazard: createProceduralTexture('hazard')
+      };
+      textures.dirt.repeat.set(34, 34);
+      textures.dirtBump.repeat.set(34, 34);
+      textures.asphalt.repeat.set(1, 24);
+      textures.tireTread.repeat.set(1, 3);
+
+      const materials = {
+        jcbYellow: new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.28, metalness: 0.42 }),
+        catYellow: new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.32, metalness: 0.38 }),
+        darkSteel: new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.42, metalness: 0.78 }),
+        castIron: new THREE.MeshStandardMaterial({ color: 0x2d333d, roughness: 0.55, metalness: 0.65 }),
+        chrome: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.08, metalness: 0.96 }),
+        rubber: new THREE.MeshStandardMaterial({
+          map: textures.tireTread, bumpMap: textures.tireTread, bumpScale: 0.04, roughness: 0.85, metalness: 0.05
+        }),
+        // StandardMaterial with opacity (100% compatible across all WebGL1/WebGL2 sandboxes)
+        glass: new THREE.MeshStandardMaterial({
+          color: 0xa5d8ff, transparent: true, opacity: 0.26, roughness: 0.1, metalness: 0.1, side: THREE.DoubleSide
+        }),
+        mirror: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.06, metalness: 0.96 }),
+        hazard: new THREE.MeshStandardMaterial({ map: textures.hazard, roughness: 0.38, metalness: 0.25 }),
+        soil: new THREE.MeshStandardMaterial({
+          color: 0x4b331b, bumpMap: textures.dirtBump, bumpScale: 0.08, roughness: 0.96, metalness: 0.0
+        }),
+        headlightBulb: new THREE.MeshStandardMaterial({
+          color: 0xffffff, emissive: 0xfffae0, emissiveIntensity: 2.2
+        }),
+        beaconAmber: new THREE.MeshStandardMaterial({
+          color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 2.5, transparent: true, opacity: 0.9
+        })
+      };
+
+      /**
+       * ============================================================================
+       * 2. REALISTIC MULTI-LAYERED TURBO DIESEL & HYDRAULIC SOUND ENGINE
+       * ============================================================================
+       */
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+          this.initialized = false;
+          this.engineOsc1 = null;
+          this.engineOsc2 = null;
+          this.turboOsc = null;
+          this.engineGain = null;
+          this.dieselFilter = null;
+          this.turboGain = null;
+          this.hydroGain = null;
+          this.exhaustGain = null;
+          this.exhaustFilter = null;
+          this.beepTimer = 0;
+        }
+
+        init() {
+          if (this.initialized) {
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            return;
+          }
+          try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            this.ctx = new AudioCtx();
+
+            this.engineOsc1 = this.ctx.createOscillator();
+            this.engineOsc1.type = 'sawtooth';
+            this.engineOsc1.frequency.value = 32;
+
+            this.engineOsc2 = this.ctx.createOscillator();
+            this.engineOsc2.type = 'triangle';
+            this.engineOsc2.frequency.value = 64;
+
+            const dieselFilter = this.ctx.createBiquadFilter();
+            this.dieselFilter = dieselFilter;
+            dieselFilter.type = 'lowpass';
+            dieselFilter.frequency.value = 135;
+            dieselFilter.Q.value = 3.2;
+
+            this.engineGain = this.ctx.createGain();
+            this.engineGain.gain.value = 0.08;
+
+            this.engineOsc1.connect(dieselFilter);
+            this.engineOsc2.connect(dieselFilter);
+            dieselFilter.connect(this.engineGain);
+            this.engineGain.connect(this.ctx.destination);
+            this.engineOsc1.start();
+            this.engineOsc2.start();
+
+            // Filtered broadband exhaust pulses add a softer, less synthetic diesel texture.
+            const exhaustBuffer=this.ctx.createBuffer(1,bufferSize,this.ctx.sampleRate);
+            const exhaustData=exhaustBuffer.getChannelData(0);
+            for(let i=0;i<bufferSize;i++) exhaustData[i]=(Math.random()*2-1)*(.55+.45*Math.sin(i*.018));
+            const exhaustSource=this.ctx.createBufferSource();exhaustSource.buffer=exhaustBuffer;exhaustSource.loop=true;
+            this.exhaustFilter=this.ctx.createBiquadFilter();this.exhaustFilter.type='lowpass';this.exhaustFilter.frequency.value=175;
+            this.exhaustGain=this.ctx.createGain();this.exhaustGain.gain.value=.012;
+            exhaustSource.connect(this.exhaustFilter);this.exhaustFilter.connect(this.exhaustGain);this.exhaustGain.connect(this.ctx.destination);exhaustSource.start();
+
+            this.turboOsc = this.ctx.createOscillator();
+            this.turboOsc.type = 'sine';
+            this.turboOsc.frequency.value = 1800;
+            this.turboGain = this.ctx.createGain();
+            this.turboGain.gain.value = 0.004;
+            this.turboOsc.connect(this.turboGain);
+            this.turboGain.connect(this.ctx.destination);
+            this.turboOsc.start();
+
+            const bufferSize = this.ctx.sampleRate * 2;
+            const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const output = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) output[i] = Math.random() * 2 - 1;
+
+            const whiteNoise = this.ctx.createBufferSource();
+            whiteNoise.buffer = noiseBuffer;
+            whiteNoise.loop = true;
+
+            const bandFilter = this.ctx.createBiquadFilter();
+            bandFilter.type = 'bandpass';
+            bandFilter.frequency.value = 1650;
+            bandFilter.Q.value = 4.5;
+
+            this.hydroGain = this.ctx.createGain();
+            this.hydroGain.gain.value = 0.0;
+
+            whiteNoise.connect(bandFilter);
+            bandFilter.connect(this.hydroGain);
+            this.hydroGain.connect(this.ctx.destination);
+            whiteNoise.start();
+
+            this.initialized = true;
+          } catch (e) {
+            console.warn('Web Audio skipped:', e);
+          }
+        }
+
+        setCabinMode(isCabin) {
+          if (this.dieselFilter && this.ctx) {
+            this.dieselFilter.frequency.setTargetAtTime(isCabin ? 85 : 160, this.ctx.currentTime, 0.12);
+          }
+        }
+
+        update(dt, speedNorm, isReversing, hydraulicActivity) {
+          if (!this.initialized || !this.enabled || !this.ctx) return;
+          if (this.ctx.state === 'suspended') return;
+          const now = this.ctx.currentTime;
+          const load = Math.min(1, Math.abs(speedNorm) + hydraulicActivity * 0.45);
+
+          const baseFreq = 30 + load * 34;
+          this.engineOsc1.frequency.setTargetAtTime(baseFreq, now, 0.07);
+          this.engineOsc2.frequency.setTargetAtTime(baseFreq * 2.02, now, 0.07);
+          this.engineGain.gain.setTargetAtTime(0.055 + load * 0.058, now, 0.11);
+          if(this.exhaustGain) this.exhaustGain.gain.setTargetAtTime(.008+load*.018,now,.16);
+          if(this.exhaustFilter) this.exhaustFilter.frequency.setTargetAtTime(125+load*115,now,.18);
+
+          this.turboOsc.frequency.setTargetAtTime(1600 + load * 2400, now, 0.12);
+          this.turboGain.gain.setTargetAtTime(load * 0.014, now, 0.1);
+
+          this.hydroGain.gain.setTargetAtTime(hydraulicActivity * 0.042, now, 0.05);
+
+          if (isReversing) {
+            this.beepTimer += dt;
+            if (this.beepTimer >= 0.75) {
+              this.beepTimer = 0;
+              this.playBeep(1180, 0.18, 0.06);
+            }
+          } else {
+            this.beepTimer = 0.65;
+          }
+        }
+
+        playBeep(freq = 1180, dur = 0.16, vol = 0.06) {
+          if (!this.initialized || !this.enabled || !this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + dur);
+        }
+
+        playClank() {
+          if (!this.initialized || !this.enabled || !this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(140, this.ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(38, this.ctx.currentTime + 0.18);
+          gain.gain.setValueAtTime(0.14, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.18);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + 0.19);
+        }
+
+        playHorn() {
+          if (!this.initialized) this.init();
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          [340, 425].forEach((f) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.value = f;
+            gain.gain.setValueAtTime(0.07, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.46);
+          });
+        }
+
+        toggle() {
+          if (!this.initialized) this.init();
+          this.enabled = !this.enabled;
+          if (this.initialized && this.engineGain) {
+            this.engineGain.gain.value = this.enabled ? 0.08 : 0;
+            this.turboGain.gain.value = 0;
+            this.hydroGain.gain.value = 0;
+            if(this.exhaustGain) this.exhaustGain.gain.value=0;
+          }
+          return this.enabled;
+        }
+      }
+
+      const soundEngine = new SoundEngine();
+      window.soundEngine = soundEngine;
+
+      /**
+       * ============================================================================
+       * 3. THREE.JS SCENE, SHADOWS & OPEN-WORLD HIGHWAY + CONSTRUCTION SITE
+       * ============================================================================
+       */
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x7cb3e8);
+      scene.fog = new THREE.FogExp2(0x7cb3e8, 0.0024);
+
+      const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.18, 950);
+      const mirrorCamera = new THREE.PerspectiveCamera(68, 1, 0.1, 180);
+      const mirrorTarget = new THREE.WebGLRenderTarget(512, 256, { depthBuffer: true });
+      let previousVehicleSpeed = 0;
+      let cameraInertiaZ = 0;
+      let cabLookYaw = 0;
+      let cabLookPitch = 0;
+
+      const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x5c432c, 0.8);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfff6e5, 1.9);
+      sunLight.position.set(90, 140, 75);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 10;
+      sunLight.shadow.camera.far = 380;
+      const shadowBound = 115;
+      sunLight.shadow.camera.left = -shadowBound;
+      sunLight.shadow.camera.right = shadowBound;
+      sunLight.shadow.camera.top = shadowBound;
+      sunLight.shadow.camera.bottom = -shadowBound;
+      sunLight.shadow.bias = -0.0004;
+      scene.add(sunLight);
+
+      const worldColliders = [];
+      const dirtMounds = [];
+      let dumpTruck = null;
+      let truckBedSoil = null;
+      const trafficVehicles = [];
+      const trafficSignals = [];
+      const terrainTrees = [];
+      let nightSky = null;
+
+      function addTree(x, z, scale = 1) {
+        const g = new THREE.Group();
+        g.position.set(x, 0, z);
+        g.scale.setScalar(scale);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 2.2, 8),
+          new THREE.MeshStandardMaterial({color:0x654321, roughness:1}));
+        trunk.position.y = 1.1; trunk.castShadow = true; g.add(trunk);
+        const crownMat = new THREE.MeshStandardMaterial({color:[0x245b35,0x2f6b3d,0x386f38][Math.floor(Math.random()*3)], roughness:1});
+        [[0,2.5,0,1.35],[0,3.35,0,1.05],[0,4.05,0,0.72]].forEach(([x,y,z,r])=>{
+          const crown = new THREE.Mesh(new THREE.SphereGeometry(r,10,8), crownMat);
+          crown.position.set(x,y,z); crown.scale.y=1.15; crown.castShadow=true; g.add(crown);
+        });
+        scene.add(g); terrainTrees.push(g);
+        worldColliders.push({x,z,r:0.85*scale});
+      }
+
+      function addTowerCrane(x,z,height=28) {
+        const g=new THREE.Group(); g.position.set(x,0,z);
+        const steel=new THREE.MeshStandardMaterial({color:0xe5a11a,metalness:.55,roughness:.5});
+        const mast=new THREE.Mesh(new THREE.BoxGeometry(.65,height,.65),steel);
+        mast.position.y=height/2; g.add(mast);
+        for(let y=2;y<height;y+=2){
+          const brace=new THREE.Mesh(new THREE.BoxGeometry(1.15,.08,.08),materials.darkSteel);
+          brace.position.set(0,y,0); g.add(brace);
+          const cross=brace.clone(); cross.rotation.y=Math.PI/2; g.add(cross);
+        }
+        const jib=new THREE.Mesh(new THREE.BoxGeometry(22,.32,.42),steel);
+        jib.position.set(0,height+.25,0); g.add(jib);
+        const counter=new THREE.Mesh(new THREE.BoxGeometry(4,.8,1.1),materials.darkSteel);
+        counter.position.set(-9,height,0); g.add(counter);
+        const trolley=new THREE.Group(); trolley.position.set(4,height+.1,0); g.add(trolley);
+        const cable=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,5,6),materials.darkSteel);
+        cable.position.y=-2.5; trolley.add(cable);
+        const hook=new THREE.Mesh(new THREE.TorusGeometry(.22,.055,8,12),materials.chrome);
+        hook.position.y=-5.05; trolley.add(hook);
+        scene.add(g);
+      }
+
+      function addTrafficSignal(x,z,rotation=0) {
+        const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rotation;
+        const pole=new THREE.Mesh(new THREE.CylinderGeometry(.09,.13,5.4,10),materials.darkSteel);
+        pole.position.y=2.7; g.add(pole);
+        const housing=new THREE.Mesh(new THREE.BoxGeometry(.48,1.35,.42),materials.darkSteel);
+        housing.position.set(0,4.65,0); g.add(housing);
+        const lamps=[];
+        [0.42,0,-.42].forEach((y,i)=>{
+          const mat=new THREE.MeshStandardMaterial({color:[0xef4444,0xfacc15,0x22c55e][i],emissive:[0xef2222,0xfacc15,0x16a34a][i],emissiveIntensity:.12});
+          const lamp=new THREE.Mesh(new THREE.CircleGeometry(.145,16),mat);
+          lamp.position.set(0,4.65+y,.218); g.add(lamp); lamps.push(lamp);
+        });
+        const timerCanvas=document.createElement('canvas'); timerCanvas.width=128; timerCanvas.height=64;
+        const tctx=timerCanvas.getContext('2d');
+        const timerTex=new THREE.CanvasTexture(timerCanvas);
+        const timer=new THREE.Mesh(new THREE.PlaneGeometry(.5,.24),new THREE.MeshBasicMaterial({map:timerTex,transparent:true}));
+        timer.position.set(0,3.72,.23); g.add(timer);
+        scene.add(g); trafficSignals.push({lamps,tctx,timerTex,phase:Math.random()*24});
+      }
+
+      function addTrafficVehicle(color,x,z,heading,speed,kind='car') {
+        const g=new THREE.Group(); g.position.set(x,.05,z); g.rotation.y=heading;
+        const bodyMat=new THREE.MeshStandardMaterial({color,metalness:.28,roughness:.42});
+        const body=new THREE.Mesh(new THREE.BoxGeometry(kind==='bus'?2.15:1.65,.72,kind==='bus'?5.2:3.5),bodyMat);
+        body.position.y=.85; body.castShadow=true; g.add(body);
+        const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.45,.8,kind==='bus'?2.2:1.7),materials.glass);
+        cabin.position.set(0,1.55,-.15); g.add(cabin);
+        const wheelGeo=new THREE.CylinderGeometry(.38,.38,.22,14); wheelGeo.rotateZ(Math.PI/2);
+        [[-.88,.42,1.05],[.88,.42,1.05],[-.88,.42,-1.05],[.88,.42,-1.05]].forEach(([a,b,c])=>{
+          const w=new THREE.Mesh(wheelGeo,materials.rubber); w.position.set(a,b,c); g.add(w);
+        });
+        const lampMat=new THREE.MeshStandardMaterial({color:0xfff3c4,emissive:0xffe5a0,emissiveIntensity:.5});
+        [-.48,.48].forEach(px=>{const l=new THREE.Mesh(new THREE.BoxGeometry(.28,.16,.08),lampMat);l.position.set(px,.9,kind==='bus'?2.62:1.78);g.add(l);});
+        scene.add(g); trafficVehicles.push({group:g,speed,baseX:x,baseZ:z,route:Math.random()<.5?'main':'cross',offset:Math.random()*500});
+      }
+
+      function buildNightSky() {
+        nightSky=new THREE.Group();
+        const starMat=new THREE.MeshBasicMaterial({color:0xffffff});
+        for(let i=0;i<240;i++){
+          const star=new THREE.Mesh(new THREE.SphereGeometry(.12+Math.random()*.12,5,5),starMat);
+          const a=Math.random()*Math.PI*2, r=150+Math.random()*90;
+          star.position.set(Math.cos(a)*r,45+Math.random()*100,Math.sin(a)*r);
+          nightSky.add(star);
+        }
+        const moonMat=new THREE.MeshBasicMaterial({color:0xfff1bd});
+        const moon=new THREE.Mesh(new THREE.SphereGeometry(8,24,20),moonMat);
+        moon.position.set(-95,92,-155); nightSky.add(moon);
+        const glow=new THREE.PointLight(0xdde7ff,.65,280); glow.position.copy(moon.position); nightSky.add(glow);
+        scene.add(nightSky); nightSky.visible=false;
+      }
+
+      function updateTraffic(dt,timeSec) {
+        trafficSignals.forEach(sig=>{
+          const t=(timeSec+sig.phase)%24;
+          const active=t<10?0:(t<12?1:2);
+          sig.lamps.forEach((lamp,i)=>{lamp.material.emissiveIntensity=i===active?2.8:.08;});
+          const remaining=Math.ceil(t<10?10-t:(t<12?12-t:24-t));
+          sig.tctx.clearRect(0,0,128,64); sig.tctx.fillStyle='#07111d';sig.tctx.fillRect(0,0,128,64);
+          sig.tctx.fillStyle='#7df9ff';sig.tctx.font='bold 42px monospace';sig.tctx.textAlign='center';sig.tctx.fillText(String(remaining),64,47);
+          sig.timerTex.needsUpdate=true;
+        });
+        trafficVehicles.forEach(v=>{
+          const p=(timeSec*v.speed+v.offset)%520;
+          if(v.route==='main'){v.group.position.set(-16+(v.baseX>0?3:-3),.05,p-260);v.group.rotation.y=v.baseX>0?Math.PI:0;}
+          else {v.group.position.set(p-260,.05,48+(v.baseZ>0?3:-3));v.group.rotation.y=v.baseZ>0?Math.PI/2:-Math.PI/2;}
+        });
+      }
+
+      let fuelStationGroup = null;
+      function buildFuelStation() {
+        fuelStationGroup = new THREE.Group();
+        fuelStationGroup.position.set(43, 0, -23);
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(10, 0.45, 7), new THREE.MeshStandardMaterial({color:0xf8fafc, metalness:0.25, roughness:0.45}));
+        canopy.position.set(0, 4.2, 0); fuelStationGroup.add(canopy);
+        const fascia = new THREE.Mesh(new THREE.BoxGeometry(10.05, 0.65, 0.28), new THREE.MeshStandardMaterial({color:0xdc2626, emissive:0x7f1d1d, emissiveIntensity:0.55}));
+        fascia.position.set(0, 3.78, 3.48); fuelStationGroup.add(fascia);
+        for (const x of [-4.2,4.2]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.25,4,0.25), materials.darkSteel);
+          post.position.set(x,2,0); fuelStationGroup.add(post);
+        }
+        const pumpMat = new THREE.MeshStandardMaterial({color:0x1e293b, metalness:0.4, roughness:0.35});
+        for (const x of [-2.2,2.2]) {
+          const pump = new THREE.Group(); pump.position.set(x,0,0.7);
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.85,1.8,0.65),pumpMat); body.position.y=0.9; pump.add(body);
+          const screen = new THREE.Mesh(new THREE.BoxGeometry(0.52,0.32,0.035),new THREE.MeshBasicMaterial({color:0x67e8f9}));
+          screen.position.set(0,1.35,0.34); pump.add(screen);
+          const hose = new THREE.Mesh(new THREE.TorusGeometry(0.28,0.045,8,18,Math.PI),new THREE.MeshStandardMaterial({color:0x111827}));
+          hose.position.set(0.48,0.9,0.18); pump.add(hose);
+          fuelStationGroup.add(pump);
+        }
+        const signCanvas=document.createElement('canvas'); signCanvas.width=512; signCanvas.height=128;
+        const sc=signCanvas.getContext('2d'); sc.fillStyle='#052e2b';sc.fillRect(0,0,512,128);
+        sc.fillStyle='#a7f3d0';sc.font='bold 62px Arial';sc.textAlign='center';sc.fillText('FUEL STATION',256,83);
+        const sign=new THREE.Mesh(new THREE.PlaneGeometry(8,2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(signCanvas)}));
+        sign.position.set(0,5.55,3.6);fuelStationGroup.add(sign);
+        const marker=new THREE.Mesh(new THREE.TorusGeometry(4.6,0.12,10,48),new THREE.MeshBasicMaterial({color:0x34d399,emissive:0x10b981}));
+        marker.rotation.x=Math.PI/2;marker.position.y=0.12;fuelStationGroup.add(marker);
+        const beacon=new THREE.PointLight(0x34d399,1.8,18);beacon.position.set(0,5,0);fuelStationGroup.add(beacon);
+        scene.add(fuelStationGroup);
+      }
+
+      function buildOpenWorldSite() {
+        const groundGeo = new THREE.PlaneGeometry(540, 540);
+        const groundMat = new THREE.MeshStandardMaterial({
+          map: textures.dirt, bumpMap: textures.dirtBump, bumpScale: 0.12, roughness: 0.92, metalness: 0.03
+        });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        const highwayGeo = new THREE.PlaneGeometry(20, 520);
+        const highwayMat = new THREE.MeshStandardMaterial({
+          map: textures.asphalt, roughness: 0.78, metalness: 0.06
+        });
+        const highway = new THREE.Mesh(highwayGeo, highwayMat);
+        highway.rotation.x = -Math.PI / 2;
+        highway.position.set(-16, 0.03, 0);
+        highway.receiveShadow = true;
+        scene.add(highway);
+
+        const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(280, 16), highwayMat);
+        crossRoad.rotation.x = -Math.PI / 2;
+        crossRoad.position.set(0, 0.025, 48);
+        crossRoad.receiveShadow = true;
+        scene.add(crossRoad);
+
+        // Curved connecting roads, roundabout-style junction apron and branch roads.
+        const roadMat = highwayMat;
+        function roadStrip(points,width=12) {
+          const verts=[],indices=[];
+          for(let i=0;i<points.length;i++){
+            const p=points[i], prev=points[Math.max(0,i-1)], next=points[Math.min(points.length-1,i+1)];
+            const dx=next.x-prev.x,dz=next.z-prev.z,len=Math.hypot(dx,dz)||1;
+            const nx=-dz/len*width/2,nz=dx/len*width/2;
+            verts.push(p.x+nx,.035,p.z+nz,p.x-nx,.035,p.z-nz);
+            if(i<points.length-1){const k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2);}
+          }
+          const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setIndex(indices);geo.computeVertexNormals();
+          const mesh=new THREE.Mesh(geo,roadMat);mesh.receiveShadow=true;scene.add(mesh);
+        }
+        roadStrip([{x:-16,z:-180},{x:-16,z:-120},{x:-10,z:-85},{x:4,z:-62},{x:22,z:-48},{x:48,z:-44},{x:82,z:-50},{x:125,z:-72}],14);
+        roadStrip([{x:-16,z:180},{x:-16,z:120},{x:-8,z:92},{x:8,z:72},{x:28,z:62},{x:58,z:62},{x:95,z:76},{x:135,z:105}],14);
+        const junction=new THREE.Mesh(new THREE.CircleGeometry(14,40),highwayMat);junction.rotation.x=-Math.PI/2;junction.position.set(-2,.04,48);scene.add(junction);
+
+        for (let z = -120; z <= 120; z += 30) {
+          createStreetLight(-26.8, z);
+          if (Math.abs(z) < 65) createTrafficCone(-6.2, z);
+        }
+
+        const pad = new THREE.Mesh(
+          new THREE.BoxGeometry(36, 0.25, 36),
+          new THREE.MeshStandardMaterial({ map: textures.concrete, roughness: 0.85 })
+        );
+        pad.position.set(32, 0.12, -24);
+        pad.receiveShadow = true;
+        scene.add(pad);
+
+        const moundSpecs = [
+          { x: -3.5, z: 16, r: 3.8, h: 1.9 },
+          { x: 10, z: 14, r: 4.8, h: 2.4 },
+          { x: 16, z: 20, r: 5.2, h: 2.6 },
+          { x: 6, z: -14, r: 4.2, h: 2.1 }
+        ];
+        moundSpecs.forEach((m) => {
+          const geo = new THREE.SphereGeometry(m.r, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+          geo.scale(1.25, m.h / m.r, 1.15);
+          const mesh = new THREE.Mesh(geo, materials.soil);
+          mesh.position.set(m.x, 0, m.z);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          scene.add(mesh);
+          dirtMounds.push({ mesh, x: m.x, z: m.z, radius: m.r, h: m.h });
+        });
+
+        // Tree-lined roads, active construction blocks and tower cranes.
+        [[-34,-95],[-39,-70],[-40,-20],[-40,12],[-42,75],[-42,105],[5,-92],[42,-92],[85,-95],[104,-28],[110,18],[95,112],[25,112],[-82,80],[-90,-5]].forEach(([x,z],i)=>addTree(x,z,.8+(i%3)*.18));
+        addTowerCrane(-56,-40,34); addTowerCrane(68,-45,38); addTowerCrane(-56,25,26);
+        addTrafficSignal(-5,34,0); addTrafficSignal(-27,48,Math.PI/2); addTrafficSignal(-5,62,Math.PI);
+        for(let i=0;i<9;i++) addTrafficVehicle([0xd32f2f,0x2563eb,0xf8fafc,0x16a34a,0x475569][i%5],0,0,0,5.5+(i%3)*1.1,i%4===0?'bus':'car');
+        buildNightSky();
+
+        dumpTruck = createDumpTruck();
+        dumpTruck.position.set(18, 0, 6);
+        dumpTruck.rotation.y = -Math.PI / 3.5;
+        scene.add(dumpTruck);
+        worldColliders.push({ x: 18, z: 6, r: 3.6 });
+
+        createBuildingFrame(-56, -40, 24, 42, 22);
+        createBuildingFrame(-56, 25, 22, 30, 22);
+        createBuildingFrame(68, -45, 28, 48, 26);
+
+        createShippingContainer(44, 18, 0x1d4ed8);
+        createShippingContainer(44, 26, 0xb91c1c);
+        for (let z = -48; z <= 42; z += 10) {
+          createJerseyBarrier(-5.8, z);
+        }
+        buildDrivableFlyover();
+        buildFuelStation();
+      }
+
+      function createStreetLight(x, z) {
+        const grp = new THREE.Group();
+        grp.position.set(x, 0, z);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 9.5, 10), materials.darkSteel);
+        pole.position.y = 4.75;
+        pole.castShadow = true;
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.14), materials.darkSteel);
+        arm.position.set(1.2, 9.4, 0);
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.12, 0.3), materials.headlightBulb);
+        lamp.position.set(2.3, 9.32, 0);
+        grp.add(pole, arm, lamp);
+        scene.add(grp);
+      }
+
+      function createTrafficCone(x, z) {
+        const grp = new THREE.Group();
+        grp.position.set(x, 0, z);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.45), materials.darkSteel);
+        base.position.y = 0.03;
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(0.18, 0.72, 14),
+          new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 })
+        );
+        cone.position.y = 0.39;
+        cone.castShadow = true;
+        const stripe = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.09, 0.13, 0.16, 14),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+        );
+        stripe.position.y = 0.44;
+        grp.add(base, cone, stripe);
+        scene.add(grp);
+      }
+
+      function createDumpTruck() {
+        const group = new THREE.Group();
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.9, 8.2), materials.darkSteel);
+        chassis.position.y = 1.2;
+        chassis.castShadow = true;
+        group.add(chassis);
+
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.2, 2.4), materials.catYellow);
+        cab.position.set(0, 2.5, 2.6);
+        cab.castShadow = true;
+        group.add(cab);
+
+        const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.0, 0.1), materials.glass);
+        windshield.position.set(0, 2.8, 3.81);
+        group.add(windshield);
+
+        const bedGroup = new THREE.Group();
+        bedGroup.position.set(0, 1.8, -1.2);
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.3, 5.2), materials.darkSteel);
+        const wallL = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.5, 5.2), materials.catYellow);
+        wallL.position.set(-1.6, 0.75, 0);
+        const wallR = wallL.clone();
+        wallR.position.x = 1.6;
+        const wallF = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.6, 0.25), materials.catYellow);
+        wallF.position.set(0, 0.8, 2.5);
+        const wallB = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.1, 0.25), materials.catYellow);
+        wallB.position.set(0, 0.55, -2.5);
+        bedGroup.add(floor, wallL, wallR, wallF, wallB);
+
+        const soilGeo = new THREE.BoxGeometry(3.0, 1.2, 4.6);
+        truckBedSoil = new THREE.Mesh(soilGeo, materials.soil);
+        truckBedSoil.position.set(0, 0.2, 0);
+        truckBedSoil.scale.y = 0.05;
+        bedGroup.add(truckBedSoil);
+        group.add(bedGroup);
+
+        const wheelGeo = new THREE.CylinderGeometry(0.95, 0.95, 0.75, 20);
+        wheelGeo.rotateZ(Math.PI / 2);
+        [[-1.7, 0.95, 2.6], [1.7, 0.95, 2.6], [-1.7, 0.95, -0.8], [1.7, 0.95, -0.8], [-1.7, 0.95, -2.9], [1.7, 0.95, -2.9]].forEach(([wx, wy, wz]) => {
+          const w = new THREE.Mesh(wheelGeo, materials.rubber);
+          w.position.set(wx, wy, wz);
+          w.castShadow = true;
+          group.add(w);
+        });
+        return group;
+      }
+
+      function createBuildingFrame(x, z, w, h, d) {
+        const grp = new THREE.Group();
+        grp.position.set(x, 0, z);
+        const floors = Math.floor(h / 5);
+        for (let f = 0; f <= floors; f++) {
+          const slab = new THREE.Mesh(
+            new THREE.BoxGeometry(w, 0.45, d),
+            new THREE.MeshStandardMaterial({ map: textures.concrete, roughness: 0.85 })
+          );
+          slab.position.y = f * 5;
+          slab.castShadow = true;
+          slab.receiveShadow = true;
+          grp.add(slab);
+        }
+        const colGeo = new THREE.BoxGeometry(0.65, h, 0.65);
+        for (let cx = -w / 2 + 1; cx <= w / 2 - 1; cx += (w - 2) / 3) {
+          for (let cz = -d / 2 + 1; cz <= d / 2 - 1; cz += (d - 2) / 3) {
+            const col = new THREE.Mesh(colGeo, materials.darkSteel);
+            col.position.set(cx, h / 2, cz);
+            col.castShadow = true;
+            grp.add(col);
+          }
+        }
+        scene.add(grp);
+        worldColliders.push({ x, z, r: Math.max(w, d) * 0.54 });
+      }
+
+      function createJerseyBarrier(x, z) {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.05, 4.2), materials.hazard);
+        b.position.set(x, 0.52, z);
+        b.castShadow = true;
+        b.receiveShadow = true;
+        scene.add(b);
+      }
+
+      function createShippingContainer(x, z, colorHex) {
+        const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.48, metalness: 0.42 });
+        const box = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.2, 8.5), mat);
+        box.position.set(x, 1.6, z);
+        box.castShadow = true;
+        box.receiveShadow = true;
+        scene.add(box);
+        worldColliders.push({ x, z, r: 4.5 });
+      }
+
+      /**
+       * ============================================================================
+       * 4. DYNAMIC HYDRAULIC CYLINDER HELPER
+       * ============================================================================
+       */
+      function createDynamicCylinder(parent, radius = 0.065) {
+        const group = new THREE.Group();
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 1, 12), materials.darkSteel);
+        barrel.geometry.translate(0, 0.5, 0);
+        barrel.geometry.rotateX(Math.PI / 2);
+
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.58, radius * 0.58, 1, 12), materials.chrome);
+        rod.geometry.translate(0, 0.5, 0);
+        rod.geometry.rotateX(Math.PI / 2);
+
+        group.add(barrel, rod);
+        parent.add(group);
+
+        return {
+          update(worldStart, worldEnd) {
+            const localStart = parent.worldToLocal(worldStart.clone());
+            const localEnd = parent.worldToLocal(worldEnd.clone());
+            const dist = localStart.distanceTo(localEnd);
+            group.position.copy(localStart);
+            group.lookAt(worldEnd);
+            barrel.scale.set(1, 1, Math.max(0.1, dist * 0.58));
+            rod.position.set(0, 0, dist * 0.42);
+            rod.scale.set(1, 1, Math.max(0.1, dist * 0.58));
+          }
+        };
+      }
+
+      /**
+       * ============================================================================
+       * 5. ULTRA-REALISTIC JCB 3CX BACKHOE LOADER & HEAVY CRAWLER EXCAVATOR
+       * ============================================================================
+       */
+      const machines = [];
+      const meterCanvas = document.getElementById('meter-canvas');
+      const meterCtx = meterCanvas.getContext('2d');
+
+      function buildJCBBackhoe() {
+        const root = new THREE.Group();
+        root.position.set(-11.5, 0, -10);
+
+        const chassisGroup = new THREE.Group();
+        root.add(chassisGroup);
+
+        const mainFrame = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.85, 4.35), materials.darkSteel);
+        mainFrame.position.set(0, 1.15, 0);
+        mainFrame.castShadow = true;
+        chassisGroup.add(mainFrame);
+
+        const upperBody = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.55, 4.2), materials.jcbYellow);
+        upperBody.position.set(0, 1.65, -0.05);
+        upperBody.castShadow = true;
+        chassisGroup.add(upperBody);
+
+        const hood = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.92, 1.85), materials.jcbYellow);
+        hood.position.set(0, 2.15, 1.25);
+        hood.rotation.x = 0.08;
+        hood.castShadow = true;
+        chassisGroup.add(hood);
+
+        const grille = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.82, 0.12), materials.darkSteel);
+        grille.position.set(0, 2.12, 2.18);
+        chassisGroup.add(grille);
+
+        const exhaustPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 1.25, 12), materials.darkSteel);
+        exhaustPipe.position.set(0.68, 2.95, 1.35);
+        exhaustPipe.castShadow = true;
+        chassisGroup.add(exhaustPipe);
+
+        // --- OPERATOR CABIN (PANORAMIC FRONT ROAD VIEW + LARGE REAR BACKHOE WINDOW) ---
+        const cabGroup = new THREE.Group();
+        cabGroup.position.set(0, 2.75, -0.35);
+        chassisGroup.add(cabGroup);
+
+        const pillarGeo = new THREE.BoxGeometry(0.045, 1.72, 0.045);
+        [[-0.84, 0.86], [0.84, 0.86], [-0.84, -0.86], [0.84, -0.86]].forEach(([px, pz]) => {
+          const p = new THREE.Mesh(pillarGeo, materials.darkSteel);
+          p.position.set(px, 0, pz);
+          p.castShadow = true;
+          cabGroup.add(p);
+        });
+
+        const frontGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.62, 1.62), materials.glass);
+        frontGlass.position.set(0, 0.05, 0.86);
+        const rearGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.62, 1.62), materials.glass);
+        rearGlass.position.set(0, 0.05, -0.86);
+        cabGroup.add(frontGlass, rearGlass);
+
+        // Front & Rear Windshield Wipers
+        const wiperMotor = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.1), materials.darkSteel);
+        wiperMotor.position.set(0, 0.82, 0.89);
+        cabGroup.add(wiperMotor);
+
+        const wiperPivot = new THREE.Group();
+        wiperPivot.position.set(0, 0.81, 0.885);
+        const wiperArm = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.68, 0.025), materials.darkSteel);
+        wiperArm.position.set(0, -0.34, 0);
+        const wiperBlade = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.72, 0.032), materials.castIron);
+        wiperBlade.position.set(0, -0.58, -0.012);
+        wiperPivot.add(wiperArm, wiperBlade);
+        cabGroup.add(wiperPivot);
+
+        const rearWiperPivot = new THREE.Group();
+        rearWiperPivot.position.set(0, 0.81, -0.885);
+        const rearWiperArm = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.62, 0.024), materials.darkSteel);
+        rearWiperArm.position.set(0, -0.31, 0);
+        const rearWiperBlade = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.64, 0.03), materials.castIron);
+        rearWiperBlade.position.set(0, -0.52, 0.012);
+        rearWiperPivot.add(rearWiperArm, rearWiperBlade);
+        cabGroup.add(rearWiperPivot);
+
+        const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.16, 2.02), materials.jcbYellow);
+        cabRoof.position.y = 0.92;
+        cabRoof.castShadow = true;
+        cabGroup.add(cabRoof);
+
+        const beaconBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.1, 14), materials.darkSteel);
+        beaconBase.position.set(0, 1.03, 0.2);
+        const beaconDome = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.18, 14), materials.beaconAmber);
+        beaconDome.position.set(0, 1.15, 0.2);
+        const beaconLight = new THREE.PointLight(0xf59e0b, 1.4, 14);
+        beaconLight.position.set(0, 1.35, 0.2);
+        cabGroup.add(beaconBase, beaconDome, beaconLight);
+
+        const mirrorFaces = [];
+        [-1.08, 1.08].forEach((mx) => {
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 0.04), materials.darkSteel);
+          arm.position.set(mx * 0.92, 0.42, 0.85);
+          const mirrorHousing = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.06), materials.darkSteel);
+          mirrorHousing.position.set(mx, 0.35, 0.85);
+          const mirrorFace = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.28), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+          mirrorFace.position.set(mx, 0.35, 0.818);
+          mirrorFace.rotation.y = Math.PI;
+          cabGroup.add(arm, mirrorHousing, mirrorFace);
+          mirrorFaces.push(mirrorFace);
+        });
+
+        // Interior Dashboard, Live 3D Meter Screen, Steering Wheel & Swivel Seat
+        const frontDash = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.42, 0.36), materials.darkSteel);
+        frontDash.position.set(0, -0.58, 0.68);
+        frontDash.rotation.x = -0.25;
+        cabGroup.add(frontDash);
+
+        const dashScreenTex = new THREE.CanvasTexture(meterCanvas);
+        const dashMeterPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.62, 0.24),
+          new THREE.MeshBasicMaterial({ map: dashScreenTex })
+        );
+        dashMeterPlane.position.set(0, -0.02, 0.56);
+        dashMeterPlane.rotation.x = -0.28;
+        dashMeterPlane.rotation.y = Math.PI;
+        cabGroup.add(dashMeterPlane);
+
+        // Additional cab details: A-pillars, illuminated controls, digital displays and pedals.
+        const aPillarGeo = new THREE.BoxGeometry(0.075, 1.72, 0.09);
+        const aPillarL = new THREE.Mesh(aPillarGeo, materials.castIron);
+        aPillarL.position.set(-0.78, 0.02, 0.78);
+        const aPillarR = aPillarL.clone(); aPillarR.position.x = 0.78;
+        cabGroup.add(aPillarL, aPillarR);
+
+        const ledBlue = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 1.8 });
+        const ledAmber = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 1.8 });
+        const dashButtons = [];
+        for (let i = 0; i < 5; i++) {
+          const b = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.07, 0.035), i % 2 ? ledAmber : ledBlue);
+          b.position.set(-0.48 + i * 0.19, -0.29, 0.48);
+          cabGroup.add(b); dashButtons.push(b);
+        }
+        const ventMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x0ea5e9, emissiveIntensity: 0.65, metalness: 0.5 });
+        for (let i = 0; i < 3; i++) {
+          const vent = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.055, 0.025), ventMat);
+          vent.position.set(-0.48 + i * 0.48, -0.49, 0.475);
+          cabGroup.add(vent);
+        }
+        const radioScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.17),
+          new THREE.MeshBasicMaterial({ color: 0x071827 }));
+        radioScreen.position.set(0.48, -0.25, 0.475); radioScreen.rotation.y = Math.PI;
+        cabGroup.add(radioScreen);
+        const radioGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.12),
+          new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+        radioGlow.position.set(0.48, -0.25, 0.468); radioGlow.rotation.y = Math.PI;
+        cabGroup.add(radioGlow);
+        const rearMonitor = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.18), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        rearMonitor.position.set(-0.56, 0.43, 0.78);
+        rearMonitor.rotation.set(0.16, Math.PI - 0.22, 0);
+        cabGroup.add(rearMonitor);
+
+        const pedalGas = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.055, 0.24), materials.castIron);
+        pedalGas.position.set(-0.22, -0.79, 0.48);
+        const pedalBrake = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.055, 0.24), materials.castIron);
+        pedalBrake.position.set(0.12, -0.79, 0.48);
+        const pedalGasPivot = new THREE.Group(); pedalGasPivot.position.copy(pedalGas.position);
+        pedalGas.position.set(0, 0, 0); pedalGasPivot.add(pedalGas); cabGroup.add(pedalGasPivot);
+        const pedalBrakePivot = new THREE.Group(); pedalBrakePivot.position.copy(pedalBrake.position);
+        pedalBrake.position.set(0, 0, 0); pedalBrakePivot.add(pedalBrake); cabGroup.add(pedalBrakePivot);
+
+        // H-pattern gear knob and illuminated digital status screen.
+        const gearStem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.025, 0.22, 8), materials.chrome);
+        gearStem.position.set(-0.48, -0.67, -0.12);
+        const gearKnob = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), ledAmber);
+        gearKnob.position.set(-0.48, -0.54, -0.12);
+        cabGroup.add(gearStem, gearKnob);
+
+        const steeringCol = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.55, 12), materials.darkSteel);
+        steeringCol.position.set(0, -0.42, 0.54);
+        steeringCol.rotation.x = -0.55;
+        cabGroup.add(steeringCol);
+
+        const steeringWheel = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.032, 10, 24), materials.darkSteel);
+        steeringWheel.position.set(0, -0.19, 0.4);
+        steeringWheel.rotation.x = -0.55;
+        cabGroup.add(steeringWheel);
+
+        const loaderJoystick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.34, 8), materials.darkSteel);
+        loaderJoystick.position.set(0.45, -0.48, 0.45);
+        cabGroup.add(loaderJoystick);
+
+        const rearControlConsole = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.38, 0.28), materials.darkSteel);
+        rearControlConsole.position.set(0, -0.62, -0.72);
+        const rearLeverL = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.38, 8), materials.chrome);
+        rearLeverL.position.set(-0.18, -0.36, -0.68);
+        const rearLeverR = rearLeverL.clone();
+        rearLeverR.position.x = 0.18;
+        cabGroup.add(rearControlConsole, rearLeverL, rearLeverR);
+
+        const swivelSeat = new THREE.Group();
+        swivelSeat.position.set(0, -0.55, -0.05);
+        const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.54), materials.castIron);
+        const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.62, 0.14), materials.castIron);
+        seatBack.position.set(0, 0.34, -0.22);
+        swivelSeat.add(seatBase, seatBack);
+        cabGroup.add(swivelSeat);
+
+        // 4WD Wheels
+        const wheels = [];
+        function makeJCBWheel(radius, width) {
+          const grp = new THREE.Group();
+          const tireGeo = new THREE.CylinderGeometry(radius, radius, width, 24);
+          tireGeo.rotateZ(Math.PI / 2);
+          const tire = new THREE.Mesh(tireGeo, materials.rubber);
+          tire.castShadow = true;
+          // Deep agricultural-loader tread blocks around the tyre shoulders.
+          const lugMat = new THREE.MeshStandardMaterial({ color: 0x17191d, roughness: 0.96 });
+          const lugCount = radius > 0.8 ? 28 : 22;
+          for (let n = 0; n < lugCount; n++) {
+            const a = (n / lugCount) * Math.PI * 2;
+            for (const side of [-1, 1]) {
+              const lug = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.23, width * 0.46, radius * 0.13), lugMat);
+              lug.position.set(Math.cos(a) * radius * 0.96, side * width * 0.29, Math.sin(a) * radius * 0.96);
+              lug.rotation.y = -a; lug.rotation.z = side * 0.18;
+              grp.add(lug);
+            }
+          }
+          const rimGeo = new THREE.CylinderGeometry(radius * 0.56, radius * 0.56, width + 0.03, 16);
+          rimGeo.rotateZ(Math.PI / 2);
+          const rim = new THREE.Mesh(rimGeo, materials.jcbYellow);
+          const hubGeo = new THREE.CylinderGeometry(radius * 0.24, radius * 0.24, width + 0.06, 12);
+          hubGeo.rotateZ(Math.PI / 2);
+          const hub = new THREE.Mesh(hubGeo, materials.darkSteel);
+          grp.add(tire, rim, hub);
+          return grp;
+        }
+
+        const flPivot = new THREE.Group();
+        flPivot.position.set(-1.18, 0.62, 1.48);
+        const flWheel = makeJCBWheel(0.62, 0.46);
+        flPivot.add(flWheel);
+        root.add(flPivot);
+
+        const frPivot = new THREE.Group();
+        frPivot.position.set(1.18, 0.62, 1.48);
+        const frWheel = makeJCBWheel(0.62, 0.46);
+        frPivot.add(frWheel);
+        root.add(frPivot);
+
+        const rlWheel = makeJCBWheel(0.94, 0.62);
+        rlWheel.position.set(-1.26, 0.94, -1.25);
+        root.add(rlWheel);
+
+        const rrWheel = makeJCBWheel(0.94, 0.62);
+        rrWheel.position.set(1.26, 0.94, -1.25);
+        root.add(rrWheel);
+
+        wheels.push(flWheel, frWheel, rlWheel, rrWheel);
+
+        // Front Loader Arms & 4-in-1 Bucket
+        const loaderArmPivot = new THREE.Group();
+        loaderArmPivot.position.set(0, 1.95, 0.65);
+        chassisGroup.add(loaderArmPivot);
+
+        const armL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 2.45), materials.jcbYellow);
+        armL.position.set(-0.96, -0.15, 1.15);
+        armL.castShadow = true;
+        const armR = armL.clone();
+        armR.position.x = 0.96;
+        const crossTube = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 2.05, 14), materials.jcbYellow);
+        crossTube.rotation.z = Math.PI / 2;
+        crossTube.position.set(0, -0.18, 1.78);
+        loaderArmPivot.add(armL, armR, crossTube);
+
+        const loaderCylL = createDynamicCylinder(chassisGroup, 0.065);
+        const loaderCylR = createDynamicCylinder(chassisGroup, 0.065);
+        const loaderAnchorL = new THREE.Object3D();
+        loaderAnchorL.position.set(-0.96, 1.38, 0.92);
+        const loaderAnchorR = new THREE.Object3D();
+        loaderAnchorR.position.set(0.96, 1.38, 0.92);
+        chassisGroup.add(loaderAnchorL, loaderAnchorR);
+
+        const loaderPinL = new THREE.Object3D();
+        loaderPinL.position.set(-0.96, -0.18, 1.55);
+        const loaderPinR = new THREE.Object3D();
+        loaderPinR.position.set(0.96, -0.18, 1.55);
+        loaderArmPivot.add(loaderPinL, loaderPinR);
+
+        const frontBucketPivot = new THREE.Group();
+        frontBucketPivot.position.set(0, -0.25, 2.38);
+        loaderArmPivot.add(frontBucketPivot);
+
+        const fbBottom = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.14, 0.98), materials.darkSteel);
+        fbBottom.position.set(0, -0.42, 0.44);
+        fbBottom.castShadow = true;
+        const fbSideL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.88, 0.98), materials.jcbYellow);
+        fbSideL.position.set(-1.14, 0, 0.44);
+        const fbSideR = fbSideL.clone();
+        fbSideR.position.x = 1.14;
+
+        const fbClamPivot = new THREE.Group();
+        fbClamPivot.position.set(0, 0.42, 0.05);
+        const fbBackWall = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.84, 0.14), materials.darkSteel);
+        fbBackWall.position.set(0, -0.42, 0);
+        fbClamPivot.add(fbBackWall);
+
+        frontBucketPivot.add(fbBottom, fbSideL, fbSideR, fbClamPivot);
+
+        // Rear Side-Shift Frame + 180° Swing + Boom + Stick + Bucket
+        const sideShiftFrame = new THREE.Group();
+        sideShiftFrame.position.set(0, 1.35, -2.18);
+        chassisGroup.add(sideShiftFrame);
+
+        const slideRails = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.55, 0.18), materials.darkSteel);
+        sideShiftFrame.add(slideRails);
+
+        const rearSwingPivot = new THREE.Group();
+        rearSwingPivot.position.set(0, 0, -0.14);
+        sideShiftFrame.add(rearSwingPivot);
+
+        const kingPost = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.82, 16), materials.castIron);
+        rearSwingPivot.add(kingPost);
+
+        const rearBoomPivot = new THREE.Group();
+        rearBoomPivot.position.set(0, 0.25, -0.1);
+        rearSwingPivot.add(rearBoomPivot);
+
+        const rearBoomMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.45, 0.38), materials.jcbYellow);
+        rearBoomMesh.position.set(0, 1.18, -0.35);
+        rearBoomMesh.rotation.x = -0.28;
+        rearBoomMesh.castShadow = true;
+        rearBoomPivot.add(rearBoomMesh);
+
+        const rearStickPivot = new THREE.Group();
+        rearStickPivot.position.set(0, 2.32, -0.68);
+        rearBoomPivot.add(rearStickPivot);
+
+        const rearStickMesh = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.05, 0.28), materials.darkSteel);
+        rearStickMesh.position.set(0, -0.95, -0.24);
+        rearStickMesh.rotation.x = 0.24;
+        rearStickMesh.castShadow = true;
+        rearStickPivot.add(rearStickMesh);
+
+        const rearBucketPivot = new THREE.Group();
+        rearBucketPivot.position.set(0, -1.92, -0.46);
+        rearStickPivot.add(rearBucketPivot);
+
+        const rbMesh = createDiggingBucketMesh(0.76, 0.72, 0.88);
+        rearBucketPivot.add(rbMesh);
+
+        const rearBoomCyl = createDynamicCylinder(rearSwingPivot, 0.07);
+        const rbAnchor = new THREE.Object3D();
+        rbAnchor.position.set(0, -0.25, -0.15);
+        rearSwingPivot.add(rbAnchor);
+        const rbPin = new THREE.Object3D();
+        rbPin.position.set(0, 1.25, -0.45);
+        rearBoomPivot.add(rbPin);
+
+        const rearStickCyl = createDynamicCylinder(rearBoomPivot, 0.06);
+        const rsAnchor = new THREE.Object3D();
+        rsAnchor.position.set(0, 1.45, -0.25);
+        rearBoomPivot.add(rsAnchor);
+        const rsPin = new THREE.Object3D();
+        rsPin.position.set(0, 0.35, 0.05);
+        rearStickPivot.add(rsPin);
+
+        // Independent Left & Right Hydraulic Stabilizer Outrigger Jacks
+        function createStabilizerJack(sideSign) {
+          const jackPivot = new THREE.Group();
+          jackPivot.position.set(sideSign * 0.98, 1.22, -2.02);
+          const housing = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.32, 0.26), materials.hazard);
+          housing.position.set(sideSign * 0.22, -0.58, 0);
+          housing.castShadow = true;
+
+          const innerLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.85, 0.2), materials.darkSteel);
+          innerLeg.position.set(sideSign * 0.22, -1.15, 0);
+
+          const groundPad = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 0.46), materials.castIron);
+          groundPad.position.set(sideSign * 0.22, -1.58, 0);
+          groundPad.castShadow = true;
+
+          jackPivot.add(housing, innerLeg, groundPad);
+          chassisGroup.add(jackPivot);
+          return { jackPivot, innerLeg, groundPad };
+        }
+
+        const leftJack = createStabilizerJack(-1);
+        const rightJack = createStabilizerJack(1);
+
+        const lights = addMachineLights(cabGroup, [
+          [-0.65, 0.82, 0.95, 1], [0.65, 0.82, 0.95, 1],
+          [-0.62, 1.38, -0.62, -1], [0.62, 1.38, -0.62, -1],
+          [-0.82, 0.48, -1.02, -1], [0.82, 0.48, -1.02, -1]
+        ]);
+
+        scene.add(root);
+
+        return {
+          type: 'jcb',
+          name: 'JCB 3CX Backhoe Loader',
+          root,
+          chassisGroup,
+          wheels,
+          flPivot,
+          frPivot,
+          lights,
+          beaconDome,
+          beaconLight,
+          cabGroup,
+          dashScreenTex,
+          mirrorFaces,
+          pedalGas: pedalGasPivot,
+          pedalBrake: pedalBrakePivot,
+          dashButtons,
+          rearMonitor,
+          cabFrontOffset: new THREE.Vector3(0, 0.18, 0.12),
+          cabRearOffset: new THREE.Vector3(0, 0.24, -0.08),
+          bucketTipObj: rearBucketPivot,
+          frontBucketObj: frontBucketPivot,
+          state: {
+            speed: 0,
+            steer: 0,
+            fourWD: true,
+            beaconOn: true,
+            wiperOn: false,
+            wiperAngle: -0.68,
+            rearViewActive: false,
+            loaderHeight: 0.14,
+            loaderTilt: 0.08,
+            clamOpen: 0.0,
+            sideShift: 0.0,
+            rearSwing: 0.0,
+            rearBoom: 0.36,
+            rearStick: 0.44,
+            rearBucket: 0.28,
+            jackLeft: 0.0,
+            jackRight: 0.0,
+            dirtLoad: 0,
+            prevJackGrounded: false
+          },
+          updateVisuals(dt, timeSec) {
+            const s = this.state;
+            this.flPivot.rotation.y = s.steer;
+            this.frPivot.rotation.y = s.steer;
+            steeringWheel.rotation.z = -s.steer * 3.2;
+            loaderJoystick.rotation.x = (s.loaderHeight - 0.3) * 0.4;
+            rearLeverL.rotation.x = -s.rearBoom * 0.35;
+            rearLeverR.rotation.x = s.rearStick * 0.35;
+
+            const targetSeatYaw = s.rearViewActive ? Math.PI : 0;
+            swivelSeat.rotation.y += (targetSeatYaw - swivelSeat.rotation.y) * 0.18;
+
+            loaderArmPivot.rotation.x = -s.loaderHeight * 0.92;
+            frontBucketPivot.rotation.x = s.loaderTilt;
+            fbClamPivot.rotation.x = -s.clamOpen * 0.85;
+
+            rearSwingPivot.position.x = s.sideShift * 0.55;
+            rearSwingPivot.rotation.y = s.rearSwing;
+            rearBoomPivot.rotation.x = -s.rearBoom;
+            rearStickPivot.rotation.x = s.rearStick;
+            rearBucketPivot.rotation.x = s.rearBucket;
+
+            leftJack.jackPivot.rotation.z = s.jackLeft * 0.42;
+            leftJack.innerLeg.position.y = -0.95 - s.jackLeft * 0.35;
+            leftJack.groundPad.position.y = -1.38 - s.jackLeft * 0.35;
+
+            rightJack.jackPivot.rotation.z = -s.jackRight * 0.42;
+            rightJack.innerLeg.position.y = -0.95 - s.jackRight * 0.35;
+            rightJack.groundPad.position.y = -1.38 - s.jackRight * 0.35;
+
+            const leftLift = Math.max(0, (s.jackLeft - 0.52) / 0.48);
+            const rightLift = Math.max(0, (s.jackRight - 0.52) / 0.48);
+            const avgLift = (leftLift + rightLift) * 0.5;
+            const rollTilt = (rightLift - leftLift) * 0.08;
+
+            const idleVib = Math.sin(timeSec * 38) * 0.004;
+            chassisGroup.position.y = avgLift * 0.34 + idleVib;
+            chassisGroup.rotation.x = avgLift * 0.045;
+            chassisGroup.rotation.z = rollTilt;
+
+            const grounded = s.jackLeft > 0.55 || s.jackRight > 0.55;
+            if (grounded && !s.prevJackGrounded) {
+              soundEngine.playClank();
+            }
+            s.prevJackGrounded = grounded;
+
+            const w1 = new THREE.Vector3(), w2 = new THREE.Vector3();
+            loaderAnchorL.getWorldPosition(w1); loaderPinL.getWorldPosition(w2);
+            loaderCylL.update(w1, w2);
+            loaderAnchorR.getWorldPosition(w1); loaderPinR.getWorldPosition(w2);
+            loaderCylR.update(w1, w2);
+
+            rbAnchor.getWorldPosition(w1); rbPin.getWorldPosition(w2);
+            rearBoomCyl.update(w1, w2);
+            rsAnchor.getWorldPosition(w1); rsPin.getWorldPosition(w2);
+            rearStickCyl.update(w1, w2);
+
+            if (s.beaconOn) {
+              const pulse = 0.5 + 0.5 * Math.sin(timeSec * 14);
+              beaconLight.intensity = pulse * 2.5;
+              beaconDome.material.emissiveIntensity = 1.0 + pulse * 2.5;
+            } else {
+              beaconLight.intensity = 0;
+              beaconDome.material.emissiveIntensity = 0.1;
+            }
+
+            const targetWiperAngle = s.wiperOn ? Math.sin(timeSec * 5.2) * 0.72 : -0.68;
+            s.wiperAngle += (targetWiperAngle - s.wiperAngle) * Math.min(1, dt * 14);
+            wiperPivot.rotation.z = s.wiperAngle;
+            rearWiperPivot.rotation.z = -s.wiperAngle;
+          }
+        };
+      }
+
+      function createDiggingBucketMesh(w, h, d) {
+        const grp = new THREE.Group();
+        const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), materials.darkSteel);
+        const bottom = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), materials.darkSteel);
+        bottom.position.set(0, -h / 2, d / 2);
+        const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, d), materials.darkSteel);
+        sideL.position.set(-w / 2, 0, d / 2);
+        const sideR = sideL.clone();
+        sideR.position.x = w / 2;
+
+        for (let tx = -w / 2 + 0.15; tx <= w / 2 - 0.1; tx += w / 4) {
+          const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.26, 6), materials.chrome);
+          tooth.rotation.x = Math.PI / 2;
+          tooth.position.set(tx, -h / 2, d + 0.12);
+          grp.add(tooth);
+        }
+
+        const dirtFill = new THREE.Mesh(new THREE.SphereGeometry(w * 0.42, 12, 10), materials.soil);
+        dirtFill.position.set(0, -0.1, d * 0.45);
+        dirtFill.scale.set(1, 0.1, 1);
+        grp.add(back, bottom, sideL, sideR, dirtFill);
+        return grp;
+      }
+
+      function addMachineLights(parent, positions) {
+        const lightObjs = [];
+        positions.forEach(([x, y, z, direction = 1]) => {
+          const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.1), materials.headlightBulb);
+          bulb.position.set(x, y, z);
+          parent.add(bulb);
+
+          const spot = new THREE.SpotLight(0xfff7ed, 2.4, 48, Math.PI / 3.8, 0.42, 1.1);
+          spot.position.set(x, y, z + 0.1);
+          const target = new THREE.Object3D();
+          target.position.set(x, y - 4, z + 15 * direction);
+          parent.add(target);
+          spot.target = target;
+          parent.add(spot);
+          lightObjs.push({ spot, bulb });
+        });
+        return lightObjs;
+      }
+
+      /**
+       * ============================================================================
+       * 6. DYNAMIC SOIL PARTICLE SYSTEM
+       * ============================================================================
+       */
+      const particles = [];
+      const particleGeo = new THREE.DodecahedronGeometry(0.17, 0);
+
+      function spawnSoilParticles(worldPos, count = 8) {
+        for (let i = 0; i < count; i++) {
+          const mesh = new THREE.Mesh(particleGeo, materials.soil);
+          mesh.position.copy(worldPos);
+          mesh.position.x += (Math.random() - 0.5) * 0.85;
+          mesh.position.z += (Math.random() - 0.5) * 0.85;
+          scene.add(mesh);
+          particles.push({
+            mesh,
+            vx: (Math.random() - 0.5) * 2.4,
+            vy: 1.4 + Math.random() * 2.2,
+            vz: (Math.random() - 0.5) * 2.4,
+            life: 1.3
+          });
+        }
+      }
+
+      function updateParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.vy -= 9.8 * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          p.life -= dt;
+          if (p.mesh.position.y < 0.08 || p.life <= 0) {
+            scene.remove(p.mesh);
+            particles.splice(i, 1);
+          }
+        }
+      }
+
+      /**
+       * ============================================================================
+       * 7. METER BOARD CANVAS RENDERER (ANALOG RPM, SPEED, TEMP, FUEL)
+       * ============================================================================
+       */
+      function drawMeterBoard(rpm, speedKmh, jackLocked, fuelPct) {
+        const ctx = meterCtx;
+        ctx.clearRect(0, 0, 230, 92);
+
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(0, 0, 230, 92);
+
+        function drawGauge(cx, cy, r, val, maxVal, label, accent) {
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 2.25);
+          ctx.stroke();
+
+          const ratio = Math.min(1, Math.max(0, val / maxVal));
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, Math.PI * 0.75, Math.PI * (0.75 + ratio * 1.5));
+          ctx.stroke();
+
+          const ang = Math.PI * (0.75 + ratio * 1.5);
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(ang) * (r - 5), cy + Math.sin(ang) * (r - 5));
+          ctx.stroke();
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(Math.round(val), cx, cy + 14);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = 'bold 8px sans-serif';
+          ctx.fillText(label, cx, cy + 24);
+        }
+
+        drawGauge(48, 48, 34, rpm, 3000, 'RPM', '#f59e0b');
+        drawGauge(182, 48, 34, speedKmh, 45, 'KM/H', '#38bdf8');
+
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(92, 14, 46, 64);
+        ctx.strokeStyle = '#1e293b';
+        ctx.strokeRect(92, 14, 46, 64);
+
+        ctx.fillStyle = '#10b981';
+        ctx.font = 'bold 9px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('TEMP 86C', 115, 29);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillStyle = fuelPct < 20 ? '#ef4444' : '#f59e0b';
+        ctx.fillText(`FUEL ${Math.round(fuelPct)}%`, 115, 44);
+        ctx.fillStyle = jackLocked ? '#ef4444' : '#38bdf8';
+        ctx.fillText(jackLocked ? 'JACKS DN' : 'ROAD OK', 115, 62);
+      }
+
+      /**
+       * ============================================================================
+       * 8. GAME CONTROLS, CAMERA MODES & GLOBAL BUTTON HANDLERS
+       * ============================================================================
+       */
+      const flyoverDeckY = 4.6;
+      const upperFlyoverY = 9.4;
+      const flyoverX = 28;
+      const flyoverHalfW = 5.6;
+      const rampStartZ = -88;
+      const deckStartZ = -56;
+      const deckEndZ = 12;
+      const rampEndZ = 42;
+      const flyoverPaths = [];
+
+      buildOpenWorldSite();
+      // Added landscape detail: curved banks, reflective reservoirs and wildflowers.
+      function addReservoir(x, z, rx, rz) {
+        const waterMat = new THREE.MeshStandardMaterial({ color: 0x168aad, roughness: 0.16, metalness: 0.28, transparent: true, opacity: 0.82 });
+        const water = new THREE.Mesh(new THREE.CircleGeometry(1, 48), waterMat);
+        water.rotation.x = -Math.PI / 2; water.position.set(x, 0.08, z); water.scale.set(rx, rz, 1);
+        scene.add(water);
+        const bank = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 8, 48), new THREE.MeshStandardMaterial({ color: 0x70502e, roughness: 1 }));
+        bank.rotation.x = Math.PI / 2; bank.position.set(x, 0.07, z); bank.scale.set(rx, rz, 1); scene.add(bank);
+        water.userData.baseY = water.position.y;
+        water.userData.phase = Math.random() * 6.28;
+        waterReservoirs.push(water);
+      }
+      const waterReservoirs = [];
+      addReservoir(34, -28, 10, 6);
+      addReservoir(-42, 62, 13, 8);
+      const flowerColors = [0xf472b6, 0xfacc15, 0xa78bfa, 0xffffff];
+      for (let i = 0; i < 95; i++) {
+        const x = (Math.random() - 0.5) * 180, z = (Math.random() - 0.5) * 180;
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.28, 5), new THREE.MeshStandardMaterial({ color: 0x3f7d35 }));
+        stem.position.set(x, 0.14, z); scene.add(stem);
+        const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 6), new THREE.MeshStandardMaterial({ color: flowerColors[i % flowerColors.length], emissive: flowerColors[i % flowerColors.length], emissiveIntensity: 0.08 }));
+        bloom.position.set(x, 0.3, z); scene.add(bloom);
+      }
+
+      // Natural rugged mountain terrain: irregular ridgelines, gullies and rocky outcrops.
+      const mountainZones = [
+        {x:142,z:-142,rx:82,rz:76,h:43,seed:1.1}, {x:-150,z:-132,rx:74,rz:82,h:36,seed:2.4},
+        {x:145,z:135,rx:78,rz:70,h:39,seed:3.7}, {x:-145,z:142,rx:70,rz:74,h:32,seed:4.8}
+      ];
+      function mountainHeightAt(x,z) {
+        let h=0;
+        for(const m of mountainZones){
+          const nx=(x-m.x)/m.rx, nz=(z-m.z)/m.rz, r=Math.sqrt(nx*nx+nz*nz);
+          if(r<1.08){
+            const edge=Math.max(0,1-r/1.08);
+            const ridge=0.78+0.10*Math.sin(x*.105+m.seed)*Math.cos(z*.087-m.seed)+0.065*Math.sin((x+z)*.19+m.seed*2)+0.035*Math.cos(z*.31-x*.17);
+            const peakA=Math.exp(-(((nx-.22)/.34)**2+((nz+.12)/.42)**2)*1.35);
+            const peakB=.62*Math.exp(-(((nx+.38)/.28)**2+((nz-.3)/.32)**2)*1.5);
+            const gullies=.10*Math.abs(Math.sin(x*.075+m.seed)*Math.cos(z*.09));
+            const surface=m.h*Math.pow(edge,1.18)*(0.34+0.50*peakA+0.28*peakB+gullies)*ridge;
+            h=Math.max(h,surface);
+          }
+        }
+        return Math.max(0,h);
+      }
+      const mountainMat = new THREE.MeshStandardMaterial({color:0x536b43,roughness:1,vertexColors:true});
+      const rockMat = new THREE.MeshStandardMaterial({color:0x77786b,roughness:1});
+      mountainZones.forEach((m)=>{
+        const nx=100,nz=100,verts=[],colors=[],indices=[];
+        for(let iz=0;iz<=nz;iz++) for(let ix=0;ix<=nx;ix++){
+          const x=m.x-m.rx*1.08+(ix/nx)*m.rx*2.16, z=m.z-m.rz*1.08+(iz/nz)*m.rz*2.16;
+          const y=mountainHeightAt(x,z); verts.push(x,y,z);
+          const rock=Math.max(0,Math.min(1,(y/m.h-.68)*2.4));
+          const shade=.88+.12*Math.sin(x*.17+z*.13);
+          colors.push((.31+rock*.20)*shade,(.39+rock*.17)*shade,(.25+rock*.13)*shade);
+          if(ix<nx&&iz<nz){const a=iz*(nx+1)+ix,b=a+1,c=a+nx+1,d=c+1;indices.push(a,c,b,b,c,d);}
+        }
+        const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();
+        const terrain=new THREE.Mesh(geo,mountainMat);terrain.receiveShadow=true;terrain.castShadow=true;scene.add(terrain);
+        // Broken rock bands follow the high ridges rather than forming round boulders.
+        for(let k=0;k<9;k++){
+          const a=k*.71+m.seed, r=.38+((k*17)%9)*.045, x=m.x+Math.cos(a)*m.rx*r, z=m.z+Math.sin(a)*m.rz*r, y=mountainHeightAt(x,z);
+          if(y>m.h*.48){const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(2.2+(k%3)*.8,1),rockMat);rock.position.set(x,y+.5,z);rock.scale.set(1.8,.55,1.1);rock.rotation.y=a;rock.castShadow=true;scene.add(rock);}
+        }
+      });
+      // Test tree candidates against every winding-road centreline, so forest never grows on asphalt.
+      function nearContourRoad(x,z){
+        for(const m of mountainZones){
+          for(let i=0;i<=260;i++){
+            const t=i/260,phase=[.15,.45,.2,.7][mountainZones.indexOf(m)],a=phase+t*2.45*Math.PI*2;
+            const r=.16+.78*t, px=m.x+Math.cos(a)*m.rx*.94*r, pz=m.z+Math.sin(a)*m.rz*.94*r;
+            if(Math.hypot(x-px,z-pz)<6.8)return true;
+          }
+        }
+        return false;
+      }
+      {
+        const count=2400, trunkGeo=new THREE.CylinderGeometry(.13,.2,2.4,6), crownGeo=new THREE.ConeGeometry(1.25,4.6,7);
+        const trunkMat=new THREE.MeshStandardMaterial({color:0x60452d,roughness:1});
+        const crownMat=new THREE.MeshStandardMaterial({color:0x245638,roughness:1});
+        const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,count), crowns=new THREE.InstancedMesh(crownGeo,crownMat,count);
+        const dummy=new THREE.Object3D(); let placed=0;
+        for(let i=0;i<count*8 && placed<count;i++){
+          const z=(Math.random()-.5)*470, x=(Math.random()-.5)*470, mh=mountainHeightAt(x,z);
+          if(mh<1.8 || Math.random()<.12 || nearContourRoad(x,z)) continue;
+          const scale=.72+Math.random()*.72;
+          dummy.position.set(x,mh+1.15*scale,z);dummy.scale.setScalar(scale);dummy.rotation.y=Math.random()*Math.PI*2;dummy.updateMatrix();trunks.setMatrixAt(placed,dummy.matrix);
+          dummy.position.y=mh+3.3*scale;dummy.updateMatrix();crowns.setMatrixAt(placed,dummy.matrix);placed++;
+        }
+        trunks.count=placed;crowns.count=placed;trunks.castShadow=true;crowns.castShadow=true;scene.add(trunks,crowns);
+      }
+      function addContourRoad(cx,cz,rx,rz,phase=0){
+        const pts=[],turns=2.45;
+        for(let i=0;i<=180;i++){const t=i/180,a=phase+t*turns*Math.PI*2,r=.16+.78*t,x=cx+Math.cos(a)*rx*.94*r,z=cz+Math.sin(a)*rz*.94*r;pts.push(new THREE.Vector3(x,mountainHeightAt(x,z)+.5,z));}
+        const curve=new THREE.CatmullRomCurve3(pts,false,'centripetal'),samples=curve.getPoints(520),verts=[],idx=[];
+        for(let i=0;i<samples.length;i++){const a=samples[Math.max(0,i-1)],b=samples[Math.min(samples.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1,nx=-dz/len*4.1,nz=dx/len*4.1,p=samples[i];verts.push(p.x+nx,p.y,p.z+nz,p.x-nx,p.y,p.z-nz);if(i<samples.length-1){let k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2);}}
+        const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();
+        const road=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:textures.asphalt,roughness:.9,side:THREE.DoubleSide}));road.receiveShadow=true;scene.add(road);
+        const edgeMat=new THREE.LineBasicMaterial({color:0xd6d0b9});
+        for(let side of [-1,1]){const lp=[];for(let i=0;i<samples.length;i+=4){const a=samples[Math.max(0,i-1)],b=samples[Math.min(samples.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1;lp.push(new THREE.Vector3(samples[i].x-dz/len*side*4.0,samples[i].y+.025,samples[i].z+dx/len*side*4.0));}scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(lp),edgeMat));}
+      }
+      addContourRoad(142,-142,78,72,.15);addContourRoad(-150,-132,69,76,.45);addContourRoad(145,135,72,65,.2);addContourRoad(-145,142,65,68,.7);
+      // Flowing rivers: tessellated surfaces carry travelling ripples, with shallow floodplains on both banks.
+      function addRiver(points,width=5){
+        const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p[0],.12,p[1])));
+        const samples=curve.getPoints(220),segments=10,verts=[],uv=[],ix=[];
+        for(let i=0;i<samples.length;i++){
+          const a=samples[Math.max(0,i-1)],b=samples[Math.min(samples.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l;
+          for(let j=0;j<=segments;j++){const u=j/segments*2-1,p=samples[i];verts.push(p.x+nx*width*u,.13,p.z+nz*width*u);uv.push(i/(samples.length-1)*12,j/segments*2);}
+          if(i<samples.length-1)for(let j=0;j<segments;j++){const k=i*(segments+1)+j;ix.push(k,k+segments+1,k+1,k+1,k+segments+1,k+segments+2);}
+        }
+        const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();
+        const mat=new THREE.MeshStandardMaterial({color:0x167fa0,transparent:true,opacity:.91,roughness:.1,metalness:.2,side:THREE.DoubleSide});
+        const w=new THREE.Mesh(g,mat);scene.add(w);waterReservoirs.push(w);w.userData.isRiver=true;w.userData.baseY=.13;w.userData.phase=Math.random()*6.28;w.userData.flowGeom=g;w.userData.basePositions=new Float32Array(verts);w.userData.flowSpeed=1.7+Math.random();
+        // Sandy/grass floodplain strips on either side of the channel.
+        const bankMat=new THREE.MeshStandardMaterial({color:0x77704b,roughness:1});
+        for(const side of [-1,1]){const bankPts=[];for(let i=0;i<samples.length;i+=3){const p=samples[i],a=samples[Math.max(0,i-1)],b=samples[Math.min(samples.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;bankPts.push(new THREE.Vector3(p.x-dz/l*side*(width+2.4),.015,p.z+dx/l*side*(width+2.4)));}const bank=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bankPts),Math.max(20,bankPts.length*2),1.9,6,false),bankMat);bank.receiveShadow=true;scene.add(bank);}
+        w.userData.samples=samples;w.userData.width=width;
+      }
+      addRiver([[-225,5],[-180,24],[-130,18],[-82,35],[-34,58],[20,72],[82,95],[140,120],[220,155]],5.2);
+      addRiver([[-210,-188],[-165,-165],[-112,-178],[-70,-150],[-28,-128],[18,-118],[72,-95],[130,-75],[210,-58]],4.2);
+      addReservoir(102,84,23,16); addReservoir(-82,-78,21,15); addReservoir(186,-8,18,24);
+      // Drivable low bridges cross the river channels, with raised concrete decks and guard rails.
+      function addRiverBridge(x,z,angle=0,length=19){
+        const bridge=new THREE.Group();bridge.position.set(x,.42,z);bridge.rotation.y=angle;
+        const deck=new THREE.Mesh(new THREE.BoxGeometry(length,.62,8.8),new THREE.MeshStandardMaterial({color:0x858b91,roughness:.82}));
+        deck.position.y=.1;deck.castShadow=true;deck.receiveShadow=true;bridge.add(deck);
+        const asphalt=new THREE.Mesh(new THREE.BoxGeometry(length-.5,.09,7.6),new THREE.MeshStandardMaterial({map:textures.asphalt,roughness:.9}));
+        asphalt.position.y=.46;bridge.add(asphalt);
+        for(const side of [-1,1]){
+          const rail=new THREE.Mesh(new THREE.BoxGeometry(length,.65,.18),materials.darkSteel);rail.position.set(0,.92,side*4.25);bridge.add(rail);
+          for(let x0=-length/2+1;x0<length/2;x0+=3){const post=new THREE.Mesh(new THREE.BoxGeometry(.16,.9,.16),materials.darkSteel);post.position.set(x0,.86,side*4.25);bridge.add(post);}
+          const abut=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.2,10),materials.castIron);abut.position.set(-length/2-.2,-.25,0);bridge.add(abut);const ab2=abut.clone();ab2.position.x=length/2+.2;bridge.add(ab2);
+        }
+        scene.add(bridge);
+      }
+      addRiverBridge(-34,58,.45,22);addRiverBridge(82,95,.45,22);
+      addRiverBridge(-28,-128,.55,20);addRiverBridge(72,-95,.55,20);
+
+      // City skyline and illuminated colour-cycling Lotus Tower landmark.
+      const cityGroup=new THREE.Group(); cityGroup.position.set(-92,0,-10); scene.add(cityGroup);
+      for(let i=0;i<24;i++){
+        const x=(i%6)*10-25,z=Math.floor(i/6)*11-17,h=10+(i*17%29),w=6+(i%3)*1.5;
+        const mat=new THREE.MeshStandardMaterial({color:[0x64748b,0x475569,0x94a3b8,0x334155][i%4],metalness:.32,roughness:.55});
+        const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),mat);b.position.set(x,h/2,z);b.castShadow=true;b.receiveShadow=true;cityGroup.add(b);
+        const winMat=new THREE.MeshStandardMaterial({color:0xffd98a,emissive:0xffb84d,emissiveIntensity:1.4});
+        for(let yy=2;yy<h-1;yy+=3)for(let xx=-w/2+1;xx<w/2;xx+=2){const win=new THREE.Mesh(new THREE.BoxGeometry(.65,.85,.06),winMat);win.position.set(x+xx,yy,z+w/2+.04);cityGroup.add(win);}
+      }
+      const lotus=new THREE.Group(); lotus.position.set(-92,0,35);scene.add(lotus);
+      const towerBase=new THREE.Mesh(new THREE.CylinderGeometry(2.4,4.6,29,24),new THREE.MeshStandardMaterial({color:0xd7dce5,metalness:.5,roughness:.3}));towerBase.position.y=14.5;lotus.add(towerBase);
+      const towerPod=new THREE.Mesh(new THREE.SphereGeometry(7.8,32,22),new THREE.MeshStandardMaterial({color:0xe5e7eb,metalness:.42,roughness:.24,emissive:0x321b66,emissiveIntensity:.35}));towerPod.scale.set(.8,1.35,.8);towerPod.position.y=34;lotus.add(towerPod);
+      const lotusLights=[]; for(let i=0;i<8;i++){const lm=new THREE.Mesh(new THREE.TorusGeometry(7.4-i*.28,.16,8,64),new THREE.MeshBasicMaterial({color:0xff55cc}));lm.rotation.x=Math.PI/2;lm.position.y=27+i*1.8;lotus.add(lm);lotusLights.push(lm);}
+      window.__lotusLights=lotusLights;
+      // Small walkable avatar for on-foot exploration.
+      const player=new THREE.Group();
+      const skin=new THREE.MeshStandardMaterial({color:0xc98e65}),shirt=new THREE.MeshStandardMaterial({color:0x2563eb}),pants=new THREE.MeshStandardMaterial({color:0x263449});
+      const torso=new THREE.Mesh(new THREE.BoxGeometry(.55,.8,.3),shirt);torso.position.y=1.25;player.add(torso);
+      const head=new THREE.Mesh(new THREE.SphereGeometry(.22,14,12),skin);head.position.y=1.82;player.add(head);
+      for(const x of [-.16,.16]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.19,.62,.22),pants);leg.position.set(x,.55,0);player.add(leg);const arm=new THREE.Mesh(new THREE.BoxGeometry(.16,.62,.18),shirt);arm.position.set(x*2,1.28,0);player.add(arm);}
+      player.visible=false;scene.add(player);
+      let walkingMode=false,walkSpeed=0,walkYaw=0;
+      function toggleWalkMode(){
+        const m=machines[activeMachineIdx];
+        if(!walkingMode){player.position.copy(m.root.position);player.position.x+=2.5;player.position.y=m.root.position.y;player.rotation.y=m.root.rotation.y;walkYaw=player.rotation.y;walkingMode=true;player.visible=true;m.root.visible=false;showToast('On foot: WASD / Numpad 8,2,4,6 • Enter near loader to drive');}
+        else {const distance=Math.hypot(player.position.x-m.root.position.x,player.position.z-m.root.position.z);if(distance>4.2){showToast('Walk closer to the JCB before entering');return;}m.root.position.set(player.position.x,player.position.y,player.position.z);m.root.rotation.y=player.rotation.y;m.root.visible=true;player.visible=false;walkingMode=false;showToast('Entered JCB 3CX cab');}
+      }
+      window.toggleWalkMode=toggleWalkMode;
+
+      machines.push(buildJCBBackhoe());
+
+
+      let activeMachineIdx = 0;
+      let cameraMode = 0; // 0: Orbit, 1: Cab View (Front Road OR Rear Backhoe), 2: Bucket Focus
+      const cameraModeNames = ['Orbit', 'Cab View', 'Bucket Cam'];
+      let timeMode = 0;
+      let rainOn = false;
+      let lightsOn = true;
+      let activeMission = 'freeroam';
+      let siteCash = 1250;
+      let truckLoadScore = 0;
+      let fuelLevel = 88;
+      let selectedGear = 1;
+      let trenchProgress = 0;
+      let taskDone = { load:false, trench:false, fuel:false };
+      let controlsCollapsed = false;
+
+      function updateTaskBoard() {
+        const loadEl=document.getElementById('task-load');
+        const trenchEl=document.getElementById('task-trench');
+        const fuelEl=document.getElementById('task-fuel');
+        if(loadEl) loadEl.innerHTML = `${taskDone.load?'✦':'◉'} Load dump truck — ${Math.round(truckLoadScore)}/100% <span class="text-amber-300">${taskDone.load?'COMPLETED':' +$700'}</span>`;
+        if(trenchEl) trenchEl.innerHTML = `${taskDone.trench?'✦':'◉'} Excavate trench — ${Math.round(trenchProgress)}/100 <span class="text-amber-300">${taskDone.trench?'COMPLETED':' +$500'}</span>`;
+        if(fuelEl) fuelEl.innerHTML = `${taskDone.fuel?'✦':'◉'} Refuel JCB — <span class="text-amber-300">${taskDone.fuel?'COMPLETED':' +$250'}</span>`;
+        [loadEl,trenchEl,fuelEl].forEach(el=>{if(el){el.style.textShadow='0 0 9px rgba(52,211,153,.75)';el.style.color='#d1fae5';}});
+      }
+      function addCredits(amount, message) {
+        siteCash += amount;
+        const cashEl=document.getElementById('cash-val');
+        if(cashEl) cashEl.textContent=siteCash.toLocaleString();
+        showToast(`${message} +$${amount} CREDITS`);
+        updateTaskBoard();
+      }
+      function tryRefuel() {
+        const m=machines[activeMachineIdx];
+        if(!fuelStationGroup || Math.hypot(m.root.position.x-fuelStationGroup.position.x,m.root.position.z-fuelStationGroup.position.z)>8) {
+          showToast('Drive to the glowing FUEL STATION marker to refuel');
+          return;
+        }
+        if(Math.abs(m.state.speed)>0.8) { showToast('Stop the JCB before refuelling'); return; }
+        if(fuelLevel>=99.5) { showToast('Fuel tank is already full'); return; }
+        const added=100-fuelLevel; fuelLevel=100;
+        if(!taskDone.fuel){taskDone.fuel=true;addCredits(250,'Refuel service completed');}
+        showToast(`Fuel tank refilled to 100% (+${Math.round(added)}%)`);
+        updateTaskBoard();
+      }
+
+      let camYaw = 0.55;
+      let camPitch = 0.34;
+      let camDist = 10.5;
+      let isDraggingCam = false;
+      let prevMouse = { x: 0, y: 0 };
+
+      const keys = {};
+      const touchDrive = { fwd: 0, rev: 0, left: 0, right: 0 };
+
+      // Fixed robust keyboard listeners attached to window
+      window.addEventListener('keydown', (e) => {
+        // Prevent default scrolling behavior for game control keys
+        if(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+          e.preventDefault();
+        }
+        keys[e.code] = true;
+        
+        if (e.code === 'Digit1') selectedGear = 1;
+        if (e.code === 'Digit2') selectedGear = 2;
+        if (e.code === 'Digit3') selectedGear = 3;
+        if (e.code === 'Digit4') selectedGear = 4;
+        if (e.code === 'Digit5' || e.code === 'Numpad5') window.cycleCamera();
+        if (e.code === 'KeyV') window.toggleRearCabView();
+        if (e.code === 'KeyB') window.toggleBeacon();
+        if (e.code === 'KeyP') window.toggleWiper();
+        if (e.code === 'KeyR') window.toggleRain();
+        if (e.code === 'KeyX') window.toggleLights();
+        if (e.code === 'KeyE') tryRefuel();
+        if (e.code === 'KeyQ' || e.code === 'KeyC') {
+          const m=machines[activeMachineIdx];
+          m.state.sideShift = THREE.MathUtils.clamp(m.state.sideShift + (e.code === 'KeyQ' ? -0.12 : 0.12), -1, 1);
+          renderHydraulicUI();
+          showToast(`Side-shift ${e.code === 'KeyQ' ? 'LEFT' : 'RIGHT'}: ${Math.round(m.state.sideShift*100)}%`);
+        }
+        if (e.code === 'Enter' && !e.repeat) toggleWalkMode();
+        if (e.code === 'KeyH') soundEngine.playHorn();
+        if (e.code === 'Space') {
+          window.triggerSpecialAction();
+        }
+      });
+      
+      window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+      });
+
+      window.setDriveInput = function(dir, val) { touchDrive[dir] = val; };
+
+      canvas.addEventListener('mousedown', (e) => {
+        isDraggingCam = true;
+        prevMouse = { x: e.clientX, y: e.clientY };
+      });
+      window.addEventListener('mouseup', () => { isDraggingCam = false; });
+      window.addEventListener('mousemove', (e) => {
+        if (!isDraggingCam) return;
+        const dx = e.clientX - prevMouse.x, dy = e.clientY - prevMouse.y;
+        if (cameraMode === 1) {
+          cabLookYaw = Math.max(-1.25, Math.min(1.25, cabLookYaw - dx * 0.0045));
+          cabLookPitch = Math.max(-0.55, Math.min(0.55, cabLookPitch - dy * 0.004));
+        } else {
+          camYaw -= dx * 0.0065;
+          camPitch = Math.max(0.06, Math.min(1.35, camPitch + dy * 0.0065));
+        }
+        prevMouse = { x: e.clientX, y: e.clientY };
+      });
+      canvas.addEventListener('wheel', (e) => {
+        camDist = Math.max(4.2, Math.min(28, camDist + e.deltaY * 0.01));
+      }, { passive: true });
+
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          isDraggingCam = true;
+          prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }
+      }, { passive: true });
+      canvas.addEventListener('touchmove', (e) => {
+        if (!isDraggingCam || e.touches.length !== 1) return;
+        camYaw -= (e.touches[0].clientX - prevMouse.x) * 0.007;
+        camPitch = Math.max(0.06, Math.min(1.35, camPitch + (e.touches[0].clientY - prevMouse.y) * 0.007));
+        prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }, { passive: true });
+      canvas.addEventListener('touchend', () => { isDraggingCam = false; });
+
+      function showToast(msg) {
+        const box = document.getElementById('toast-box');
+        document.getElementById('toast-msg').textContent = msg;
+        box.classList.remove('opacity-0');
+        clearTimeout(window.toastTimer);
+        window.toastTimer = setTimeout(() => box.classList.add('opacity-0'), 2400);
+      }
+
+      window.selectMachine = function(idx) {
+        activeMachineIdx = idx;
+        const btn = document.getElementById('btn-mach-0');
+        if (btn) btn.classList.add('btn-active');
+        renderHydraulicUI();
+        updateCameraButtons();
+        showToast(`Operating: ${machines[idx].name}`);
+      };
+
+      window.toggleControlsPanel = function() {
+        controlsCollapsed = !controlsCollapsed;
+        document.getElementById('controls-body').style.display = controlsCollapsed ? 'none' : 'block';
+        document.getElementById('btn-collapse').textContent = controlsCollapsed ? 'Show' : 'Hide';
+      };
+
+      function renderHydraulicUI() {
+        const m = machines[activeMachineIdx];
+        document.getElementById('panel-machine-title').textContent = m.name;
+        const container = document.getElementById('hydraulic-controls');
+        const specialBtn = document.getElementById('btn-special');
+
+        if (m.type === 'jcb') {
+          const anyJackDown = m.state.jackLeft > 0.5 || m.state.jackRight > 0.5;
+          specialBtn.textContent = anyJackDown ? 'Space: Raise Both Jacks' : 'Space: Deploy Both Jacks';
+          container.innerHTML = `
+            <div class="grid grid-cols-2 gap-2 bg-slate-900/80 p-2 rounded-xl border border-amber-500/25">
+              <div>
+                <div class="flex justify-between text-[11px] mb-0.5"><span>Left Jack</span><span class="text-amber-400 font-bold" id="val-jl">${Math.round(m.state.jackLeft*100)}%</span></div>
+                <input type="range" min="0" max="1" step="0.05" value="${m.state.jackLeft}" oninput="updateHydraulicParam('jackLeft', this.value, 'val-jl', 100)">
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] mb-0.5"><span>Right Jack</span><span class="text-amber-400 font-bold" id="val-jr">${Math.round(m.state.jackRight*100)}%</span></div>
+                <input type="range" min="0" max="1" step="0.05" value="${m.state.jackRight}" oninput="updateHydraulicParam('jackRight', this.value, 'val-jr', 100)">
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between mb-0.5"><span>Front Loader Height (I/K)</span><span class="text-amber-400 font-bold" id="val-lh">${Math.round(m.state.loaderHeight*100)}%</span></div>
+              <input type="range" min="0" max="1" step="0.02" value="${m.state.loaderHeight}" oninput="updateHydraulicParam('loaderHeight', this.value, 'val-lh', 100)">
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <div class="flex justify-between text-[11px] mb-0.5"><span>Bucket Tilt (N/M)</span><span class="text-amber-400 font-bold" id="val-lt">${Math.round(m.state.loaderTilt*57)}°</span></div>
+                <input type="range" min="-0.6" max="0.8" step="0.02" value="${m.state.loaderTilt}" oninput="updateHydraulicParam('loaderTilt', this.value, 'val-lt', 57)">
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] mb-0.5"><span>4-in-1 Clam</span><span class="text-amber-400 font-bold" id="val-cl">${Math.round(m.state.clamOpen*100)}%</span></div>
+                <input type="range" min="0" max="1" step="0.05" value="${m.state.clamOpen}" oninput="updateHydraulicParam('clamOpen', this.value, 'val-cl', 100)">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <div class="flex justify-between text-[11px] mb-0.5"><span>Rear Swing (J/L)</span><span class="text-amber-400 font-bold" id="val-rs">${Math.round(m.state.rearSwing*57)}°</span></div>
+                <input type="range" min="-1.5" max="1.5" step="0.02" value="${m.state.rearSwing}" oninput="updateHydraulicParam('rearSwing', this.value, 'val-rs', 57)">
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] mb-0.5"><span>Side-Shift Frame (Q left / C right)</span><span class="text-amber-400 font-bold" id="val-ss">${Math.round(m.state.sideShift*100)}%</span></div>
+                <input type="range" min="-1" max="1" step="0.05" value="${m.state.sideShift}" oninput="updateHydraulicParam('sideShift', this.value, 'val-ss', 100)">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <div class="flex justify-between text-[11px] mb-0.5"><span>Rear Boom (U/O)</span><span class="text-amber-400 font-bold" id="val-rb">${Math.round(m.state.rearBoom*100)}%</span></div>
+                <input type="range" min="-0.3" max="0.95" step="0.02" value="${m.state.rearBoom}" oninput="updateHydraulicParam('rearBoom', this.value, 'val-rb', 100)">
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] mb-0.5"><span>Rear Bucket Curl (N/M)</span><span class="text-amber-400 font-bold" id="val-rbk">${Math.round(m.state.rearBucket*100)}%</span></div>
+                <input type="range" min="-0.7" max="1.15" step="0.02" value="${m.state.rearBucket}" oninput="updateHydraulicParam('rearBucket', this.value, 'val-rbk', 100)">
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] mb-0.5"><span>Rear Dipper Arm (T/G)</span><span class="text-amber-400 font-bold" id="val-ra">${Math.round(m.state.rearStick*100)}%</span></div>
+              <input type="range" min="-0.4" max="1.1" step="0.02" value="${m.state.rearStick}" oninput="updateHydraulicParam('rearStick', this.value, 'val-ra', 100)">
+            </div>
+          `;
+        } else if (m.type === 'excavator') {
+          specialBtn.textContent = 'Space: Dump Bucket Soil';
+          container.innerHTML = `
+            <div>
+              <div class="flex justify-between mb-1"><span>360° Cabin Swing (J/L)</span><span class="text-amber-400 font-bold" id="val-sw">${Math.round((m.state.swing*57)%360)}°</span></div>
+              <input type="range" min="-3.14" max="3.14" step="0.03" value="${m.state.swing}" oninput="updateHydraulicParam('swing', this.value, 'val-sw', 57)">
+            </div>
+            <div>
+              <div class="flex justify-between mb-1"><span>Main Boom Lift (I/K)</span><span class="text-amber-400 font-bold" id="val-bm">${Math.round(m.state.boom*100)}%</span></div>
+              <input type="range" min="-0.45" max="0.65" step="0.02" value="${m.state.boom}" oninput="updateHydraulicParam('boom', this.value, 'val-bm', 100)">
+            </div>
+            <div>
+              <div class="flex justify-between mb-1"><span>Stick / Dipper Arm (U/O)</span><span class="text-amber-400 font-bold" id="val-st">${Math.round(m.state.stick*100)}%</span></div>
+              <input type="range" min="-0.4" max="1.15" step="0.02" value="${m.state.stick}" oninput="updateHydraulicParam('stick', this.value, 'val-st', 100)">
+            </div>
+            <div>
+              <div class="flex justify-between mb-1"><span>Digging Bucket Curl (N/M)</span><span class="text-amber-400 font-bold" id="val-bk">${Math.round(m.state.bucket*100)}%</span></div>
+              <input type="range" min="-0.8" max="1.2" step="0.02" value="${m.state.bucket}" oninput="updateHydraulicParam('bucket', this.value, 'val-bk', 100)">
+            </div>
+          `;
+        }
+      }
+
+      window.updateHydraulicParam = function(prop, val, labelId, mult) {
+        const m = machines[activeMachineIdx];
+        m.state[prop] = parseFloat(val);
+        const lbl = document.getElementById(labelId);
+        if (lbl) lbl.textContent = Math.round(m.state[prop] * mult);
+      };
+
+      window.triggerSpecialAction = function() {
+        const m = machines[activeMachineIdx];
+        if (m.type === 'jcb') {
+          const deploy = !(m.state.jackLeft > 0.5 || m.state.jackRight > 0.5);
+          m.state.jackLeft = deploy ? 1.0 : 0.0;
+          m.state.jackRight = deploy ? 1.0 : 0.0;
+          showToast(deploy ? 'Hydraulic Stabilizer Jacks Extended & Chassis Lifted!' : 'Stabilizer Jacks Retracted - Ready to Drive');
+          renderHydraulicUI();
+        } else if (m.type === 'excavator') {
+          if (m.state.dirtLoad > 0) {
+            const tipPos = new THREE.Vector3();
+            m.bucketTipObj.getWorldPosition(tipPos);
+            spawnSoilParticles(tipPos, 18);
+            m.state.dirtLoad = 0;
+            soundEngine.playClank();
+            showToast('Excavator Bucket Dumped!');
+          }
+        }
+      };
+
+      window.cycleCamera = function() {
+        cameraMode = (cameraMode + 1) % 3;
+        const m = machines[activeMachineIdx];
+        if (cameraMode === 1 && m.type === 'jcb') {
+          m.state.rearViewActive = false;
+        }
+        updateCameraButtons();
+        showToast(`Camera: ${cameraMode === 1 && m.type === 'jcb' ? 'Cab Front Road View' : cameraModeNames[cameraMode]}`);
+      };
+
+      window.toggleRearCabView = function() {
+        const m = machines[activeMachineIdx];
+        cameraMode = 1;
+        m.state.rearViewActive = !m.state.rearViewActive;
+        updateCameraButtons();
+        showToast(m.state.rearViewActive ? 'Cab Operator Seat Swiveled: Rear Backhoe View' : 'Cab Operator Seat: Front Road & Loader View');
+      };
+
+      function updateCameraButtons() {
+        const m = machines[activeMachineIdx];
+        const camBtn = document.getElementById('btn-cam');
+        const rearBtn = document.getElementById('btn-rear-cam');
+        if (cameraMode === 1 && m.type === 'jcb') {
+          camBtn.textContent = m.state.rearViewActive ? 'Cam: Rear Hoe' : 'Cam: Road View';
+        } else {
+          camBtn.textContent = `Cam: ${cameraModeNames[cameraMode]}`;
+        }
+        if (cameraMode === 1 && m.state.rearViewActive) {
+          rearBtn.classList.add('btn-active');
+        } else {
+          rearBtn.classList.remove('btn-active');
+        }
+      }
+
+      window.toggle4WD = function() {
+        const m = machines[activeMachineIdx];
+        m.state.fourWD = !m.state.fourWD;
+        const btn = document.getElementById('btn-4wd');
+        btn.textContent = `4WD LOCK: ${m.state.fourWD ? 'ON' : 'OFF'}`;
+        showToast(m.state.fourWD ? '4WD Differential Lock Engaged' : '2WD Road Mode Engaged');
+      };
+
+      window.toggleBeacon = function() {
+        const m = machines[activeMachineIdx];
+        m.state.beaconOn = !m.state.beaconOn;
+        showToast(m.state.beaconOn ? 'Roof Amber Beacon ON' : 'Roof Amber Beacon OFF');
+      };
+
+      window.toggleWiper = function() {
+        const m = machines[activeMachineIdx];
+        m.state.wiperOn = !m.state.wiperOn;
+        const btn = document.getElementById('btn-wiper');
+        if (btn) {
+          btn.textContent = m.state.wiperOn ? 'Wiper: ON' : 'Wiper: OFF';
+          if (m.state.wiperOn) btn.classList.add('btn-active');
+          else btn.classList.remove('btn-active');
+        }
+        showToast(m.state.wiperOn ? 'Windshield Wipers ON' : 'Windshield Wipers OFF');
+      };
+
+      window.toggleLights = function() {
+        lightsOn = !lightsOn;
+        machines.forEach((m) => {
+          m.lights.forEach((l) => {
+            l.spot.intensity = lightsOn ? 2.5 : 0;
+            l.bulb.material.emissiveIntensity = lightsOn ? 2.2 : 0.1;
+          });
+        });
+        showToast(lightsOn ? 'LED Headlights, Cab Roof & Rear Worklights ON' : 'Worklights OFF');
+      };
+
+      // 3D Rain streaks system
+      const rainCount = 1400;
+      const rainPositions = new Float32Array(rainCount * 3);
+      for (let i = 0; i < rainCount; i++) {
+        rainPositions[i * 3] = (Math.random() - 0.5) * 90;
+        rainPositions[i * 3 + 1] = Math.random() * 34;
+        rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 90;
+      }
+      const rainGeo = new THREE.BufferGeometry();
+      rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+      const rainPoints = new THREE.Points(
+        rainGeo,
+        new THREE.PointsMaterial({ color: 0xbfe3ff, size: 0.22, transparent: true, opacity: 0.72 })
+      );
+      rainPoints.visible = false;
+      scene.add(rainPoints);
+
+      function applyWeatherLighting() {
+        const btn = document.getElementById('btn-time');
+        if (timeMode === 0) {
+          if (btn) btn.textContent = 'Day';
+          if (nightSky) nightSky.visible = false;
+          const bg = rainOn ? 0x4b5d70 : 0x7cb3e8;
+          scene.background.setHex(bg);
+          scene.fog.color.setHex(bg);
+          scene.fog.density = rainOn ? 0.0065 : 0.0024;
+          sunLight.color.setHex(rainOn ? 0xa8c5df : 0xfff6e5);
+          sunLight.intensity = rainOn ? 0.78 : 1.9;
+          hemiLight.intensity = rainOn ? 0.55 : 0.8;
+        } else if (timeMode === 1) {
+          if (btn) btn.textContent = 'Sunset';
+          if (nightSky) nightSky.visible = false;
+          const bg = rainOn ? 0x564348 : 0xd97742;
+          scene.background.setHex(bg);
+          scene.fog.color.setHex(bg);
+          scene.fog.density = rainOn ? 0.006 : 0.0024;
+          sunLight.color.setHex(0xff9e5e);
+          sunLight.intensity = rainOn ? 0.68 : 1.45;
+          hemiLight.intensity = rainOn ? 0.42 : 0.55;
+        } else {
+          if (btn) btn.textContent = 'Night';
+          if (nightSky) nightSky.visible = !rainOn;
+          const bg = rainOn ? 0x0b111c : 0x080c14;
+          scene.background.setHex(bg);
+          scene.fog.color.setHex(bg);
+          scene.fog.density = rainOn ? 0.006 : 0.0024;
+          sunLight.intensity = rainOn ? 0.12 : 0.16;
+          hemiLight.intensity = rainOn ? 0.18 : 0.22;
+          if (!lightsOn) window.toggleLights();
+        }
+        textures.asphalt.roughness = rainOn ? 0.22 : 0.78;
+      }
+
+      window.toggleRain = function() {
+        rainOn = !rainOn;
+        rainPoints.visible = rainOn;
+        const rbtn = document.getElementById('btn-rain');
+        if (rbtn) {
+          rbtn.textContent = rainOn ? 'Rain: ON' : 'Rain: OFF';
+          if (rainOn) rbtn.classList.add('btn-active');
+          else rbtn.classList.remove('btn-active');
+        }
+        // Automatically turn on wipers when enabling rain if off
+        const m = machines[activeMachineIdx];
+        if (rainOn && m && !m.state.wiperOn) {
+          window.toggleWiper();
+        }
+        applyWeatherLighting();
+        showToast(rainOn ? 'Rainy Mode ON: Wet Asphalt & Wipers Active' : 'Rainy Mode OFF');
+      };
+
+      window.cycleWeatherTime = function() {
+        timeMode = (timeMode + 1) % 3;
+        applyWeatherLighting();
+      };
+
+      window.toggleAudio = function() {
+        const on = soundEngine.toggle();
+        document.getElementById('btn-audio').textContent = on ? 'Audio: ON' : 'Audio: OFF';
+      };
+
+      window.changeMission = function(mode) {
+        activeMission = mode;
+        const txt = document.getElementById('mission-text');
+        if (mode === 'freeroam') {
+          txt.textContent = 'Operate & Drive on Highway/Site';
+        } else if (mode === 'loading') {
+          truckLoadScore = 0;
+          if (truckBedSoil) truckBedSoil.scale.y = 0.05;
+          txt.textContent = 'Dig Mounds & Dump into Truck (0%)';
+          showToast('Mission: Dig soil & load the Dump Truck for cash!');
+        } else if (mode === 'trench') {
+          trenchProgress = 0;
+          taskDone.trench = false;
+          txt.textContent = 'Deploy JCB Jacks & Dig Roadside Trench';
+          updateTaskBoard();
+          showToast('Mission: Lower JCB Stabilizer Jacks & dig with Rear Backhoe!');
+        }
+      };
+
+      window.resetMachinePosition = function() {
+        const m = machines[activeMachineIdx];
+        m.root.position.set(-11.5, 0, -10);
+        m.root.rotation.set(0, 0, 0);
+        showToast('Machine reset onto highway shoulder');
+      };
+
+      /**
+       * ============================================================================
+       * 9. PHYSICS, COLLISIONS, DIGGING & RADAR LOOP
+       * ============================================================================
+       */
+      const minimapCanvas = document.getElementById('minimap-canvas');
+      const minimapCtx = minimapCanvas.getContext('2d');
+
+      function updateMinimap() {
+        const ctx = minimapCtx;
+        ctx.clearRect(0, 0, 148, 148);
+        ctx.fillStyle = '#0b111e';
+        ctx.fillRect(0, 0, 148, 148);
+
+        const activeM = machines[activeMachineIdx];
+        const cx = 74;
+        const cy = 74;
+        const scale = 1.1;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        ctx.fillStyle = '#334155';
+        ctx.fillRect((-16 - activeM.root.position.x) * scale - 10, -160, 20, 320);
+        ctx.fillRect(-160, (48 - activeM.root.position.z) * scale - 8, 320, 16);
+
+        dirtMounds.forEach((dm) => {
+          ctx.fillStyle = '#b45309';
+          ctx.beginPath();
+          ctx.arc((dm.x - activeM.root.position.x) * scale, (dm.z - activeM.root.position.z) * scale, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        if (dumpTruck) {
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect((dumpTruck.position.x - activeM.root.position.x) * scale - 4.5, (dumpTruck.position.z - activeM.root.position.z) * scale - 4.5, 9, 9);
+        }
+
+        machines.forEach((m, idx) => {
+          if (idx === activeMachineIdx) return;
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath();
+          ctx.arc((m.root.position.x - activeM.root.position.x) * scale, (m.root.position.z - activeM.root.position.z) * scale, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.rotate(-activeM.root.rotation.y);
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.moveTo(0, -8);
+        ctx.lineTo(5.5, 6);
+        ctx.lineTo(0, 3);
+        ctx.lineTo(-5.5, 6);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+
+      function flyoverHeightAt(x, z) {
+        let bestH = 0;
+        for (const p of flyoverPaths) {
+          const pts = p.pts;
+          const halfW = p.halfW;
+          for (let i = 0; i < pts.length - 1; i++) {
+            const a = pts[i], b = pts[i + 1];
+            const vx = b.x - a.x, vz = b.z - a.z;
+            const lenSq = vx * vx + vz * vz;
+            if (lenSq < 1e-6) continue;
+            let t = ((x - a.x) * vx + (z - a.z) * vz) / lenSq;
+            t = Math.max(0, Math.min(1, t));
+            const px = a.x + vx * t;
+            const pz = a.z + vz * t;
+            const dist = Math.hypot(x - px, z - pz);
+            if (dist <= halfW) {
+              const h = a.y + (b.y - a.y) * t;
+              if (h > bestH) bestH = h;
+            }
+          }
+        }
+        return bestH;
+      }
+
+      function buildDrivableFlyover() {
+        flyoverPaths.length = 0;
+        const g = new THREE.Group();
+        const girderMat = new THREE.MeshStandardMaterial({ map: textures.concrete, color: 0xe2e8f0, roughness: 0.72, metalness: 0.12 });
+        const pierMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.78, metalness: 0.15 });
+        const pierCapMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.36, metalness: 0.25 });
+        const roadDeckMat = new THREE.MeshStandardMaterial({ color: 0x262b33, roughness: 0.82, metalness: 0.08 });
+        const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+        const edgeMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+
+        function addPolylineDeck(pts, width = 11.2, addPiersAtEvery = 3) {
+          flyoverPaths.push({ pts, halfW: width * 0.5 + 0.35 });
+          for (let i = 0; i < pts.length - 1; i++) {
+            const p1 = pts[i], p2 = pts[i + 1];
+            const dx = p2.x - p1.x, dy = p2.y - p1.y, dz = p2.z - p1.z;
+            const horizLen = Math.hypot(dx, dz);
+            const totalLen = Math.hypot(horizLen, dy);
+            if (totalLen < 0.05) continue;
+
+            const midX = (p1.x + p2.x) * 0.5;
+            const midY = (p1.y + p2.y) * 0.5;
+            const midZ = (p1.z + p2.z) * 0.5;
+            const yaw = Math.atan2(dx, dz);
+            const pitch = Math.atan2(dy, horizLen);
+
+            const segGroup = new THREE.Group();
+            segGroup.position.set(midX, midY, midZ);
+            segGroup.rotation.order = 'YXZ';
+            segGroup.rotation.y = yaw;
+            segGroup.rotation.x = -pitch;
+
+            const girder = new THREE.Mesh(new THREE.BoxGeometry(width - 0.8, 0.95, totalLen + 0.12), girderMat);
+            girder.position.y = -0.52;
+            girder.castShadow = true;
+            girder.receiveShadow = true;
+            segGroup.add(girder);
+
+            const deckTop = new THREE.Mesh(new THREE.BoxGeometry(width - 0.35, 0.12, totalLen + 0.12), roadDeckMat);
+            deckTop.position.y = 0.02;
+            deckTop.receiveShadow = true;
+            segGroup.add(deckTop);
+
+            const centerLine = new THREE.Mesh(new THREE.PlaneGeometry(0.14, totalLen * 0.96), lineMat);
+            centerLine.rotation.x = -Math.PI / 2;
+            centerLine.position.y = 0.085;
+            const leftLine = new THREE.Mesh(new THREE.PlaneGeometry(0.14, totalLen * 0.96), edgeMat);
+            leftLine.rotation.x = -Math.PI / 2;
+            leftLine.position.set(-width * 0.41, 0.085, 0);
+            const rightLine = leftLine.clone();
+            rightLine.position.x = width * 0.41;
+            segGroup.add(centerLine, leftLine, rightLine);
+
+            [-width * 0.5 + 0.25, width * 0.5 - 0.25].forEach((bx) => {
+              const barrier = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.68, totalLen + 0.12), materials.hazard);
+              barrier.position.set(bx, 0.36, 0);
+              barrier.castShadow = true;
+              barrier.receiveShadow = true;
+              segGroup.add(barrier);
+            });
+
+            g.add(segGroup);
+
+            if (addPiersAtEvery > 0 && i % addPiersAtEvery === 0 && p2.y > 1.2) {
+              const colH = Math.max(0.8, p2.y - 0.88);
+              const col = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.68, colH, 14), pierMat);
+              col.position.set(p2.x, colH * 0.5, p2.z);
+              col.castShadow = true;
+              col.receiveShadow = true;
+              g.add(col);
+
+              const cap = new THREE.Mesh(new THREE.BoxGeometry(Math.min(7.2, width * 0.68), 0.55, 1.35), pierCapMat);
+              cap.position.set(p2.x, colH + 0.12, p2.z);
+              cap.rotation.y = yaw;
+              cap.castShadow = true;
+              g.add(cap);
+            }
+          }
+        }
+
+        // 1. Main N-S flyover with smooth entry/exit ground ramps
+        const mainPts = [];
+        for (let z = rampStartZ; z <= deckStartZ; z += 4) {
+          const t = (z - rampStartZ) / (deckStartZ - rampStartZ);
+          mainPts.push({ x: flyoverX, y: flyoverDeckY * t, z });
+        }
+        for (let z = deckStartZ + 4; z <= deckEndZ; z += 4) {
+          mainPts.push({ x: flyoverX, y: flyoverDeckY, z });
+        }
+        for (let z = deckEndZ + 4; z <= rampEndZ; z += 4) {
+          const t = (rampEndZ - z) / (rampEndZ - deckEndZ);
+          mainPts.push({ x: flyoverX, y: flyoverDeckY * Math.max(0, t), z });
+        }
+        mainPts.push({ x: flyoverX, y: 0, z: rampEndZ + 4 });
+        addPolylineDeck(mainPts, 11.2, 3);
+
+        // 2. Upper E-W flyover spanning across the junction and descending cleanly to ground at both ends
+        const upperPts = [];
+        const uStartX = -46, uRampInX = -16, uRampOutX = 68, uEndX = 98;
+        for (let x = uStartX; x <= uRampInX; x += 4) {
+          const t = (x - uStartX) / (uRampInX - uStartX);
+          upperPts.push({ x, y: upperFlyoverY * t, z: -22 });
+        }
+        for (let x = uRampInX + 4; x <= uRampOutX; x += 4) {
+          upperPts.push({ x, y: upperFlyoverY, z: -22 });
+        }
+        for (let x = uRampOutX + 4; x <= uEndX; x += 4) {
+          const t = (uEndX - x) / (uEndX - uRampOutX);
+          upperPts.push({ x, y: upperFlyoverY * Math.max(0, t), z: -22 });
+        }
+        upperPts.push({ x: uEndX + 4, y: 0, z: -22 });
+        addPolylineDeck(upperPts, 10.6, 3);
+
+        // 3. Sweeping curved aerial sky-bend / interchange connector linking lower flyover (y=4.6) to upper flyover (y=9.4)
+        // Starts smoothly on lower flyover deck at (28, 4.6, -6) and curves smoothly in 3D up to upper flyover at (28, 9.4, -22)
+        const skyBendPts = [];
+        const steps = 28;
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps;
+          // Smooth S-curve bend in X and Z with gentle elevation climb from 4.6m to 9.4m
+          const ang = u * Math.PI;
+          const bendRadius = 8.0;
+          const bx = flyoverX + Math.sin(ang) * bendRadius;
+          const bz = -6 - (1 - Math.cos(ang)) * 8.0;
+          const smoothT = u * u * (3 - 2 * u);
+          const by = flyoverDeckY + (upperFlyoverY - flyoverDeckY) * smoothT;
+          skyBendPts.push({ x: bx, y: by, z: bz });
+        }
+        // Extend smoothly onto upper flyover toward x = 44 so there is zero step/drop
+        for (let x = flyoverX + 2; x <= 44; x += 4) {
+          skyBendPts.push({ x, y: upperFlyoverY, z: -22 });
+        }
+        addPolylineDeck(skyBendPts, 8.8, 4);
+
+        // 4. Secondary curved ramp bend connecting upper flyover at (10, 9.4, -22) down to ground level at (-4, 0, 12)
+        const downBendPts = [];
+        const dSteps = 26;
+        for (let i = 0; i <= dSteps; i++) {
+          const u = i / dSteps;
+          const smoothT = u * u * (3 - 2 * u);
+          const dx = 10 - u * 14 + Math.sin(u * Math.PI) * 5.0;
+          const dz = -22 + u * 34;
+          const dy = upperFlyoverY * (1 - smoothT);
+          downBendPts.push({ x: dx, y: dy, z: dz });
+        }
+        downBendPts.push({ x: -4, y: 0, z: 16 });
+        addPolylineDeck(downBendPts, 8.8, 4);
+
+        // Additional road & flyover approach traffic signals
+        addTrafficSignal(21.5, rampStartZ + 4, 0);
+        addTrafficSignal(34.5, rampEndZ - 4, Math.PI);
+        addTrafficSignal(-18, 41.5, Math.PI / 2);
+
+        scene.add(g);
+      }
+
+      function soilHeightAt(x,z) {
+        let h=flyoverHeightAt(x,z);
+        for(const dm of dirtMounds){
+          const dx=(x-dm.x)/(dm.radius*1.25), dz=(z-dm.z)/(dm.radius*1.15);
+          const q=dx*dx+dz*dz;
+          if(q<1) h=Math.max(h,dm.h*Math.sqrt(Math.max(0,1-q)));
+        }
+        return h;
+      }
+
+      function updateSimulation(dt, timeSec) {
+        const m = machines[activeMachineIdx];
+        if (walkingMode) {
+          const forward=(keys['KeyW']||keys['Numpad8']||keys['ArrowUp']?1:0)-(keys['KeyS']||keys['Numpad2']||keys['ArrowDown']?1:0);
+          const turn=(keys['KeyD']||keys['Numpad6']||keys['ArrowRight']?1:0)-(keys['KeyA']||keys['Numpad4']||keys['ArrowLeft']?1:0);
+          walkYaw += turn*2.1*dt; player.rotation.y=walkYaw;
+          const nx=player.position.x+Math.sin(walkYaw)*forward*5.2*dt, nz=player.position.z+Math.cos(walkYaw)*forward*5.2*dt;
+          player.position.x=THREE.MathUtils.clamp(nx,-230,230); player.position.z=THREE.MathUtils.clamp(nz,-230,230);
+          player.position.y=Math.max(0,mountainHeightAt(player.position.x,player.position.z));
+          updateCamera(); return;
+        }
+        const s = m.state;
+
+        let fwdInput = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) + touchDrive.fwd - ((keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) + touchDrive.rev);
+        if (fuelLevel <= 0) fwdInput = 0;
+        const turnInput = (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) + touchDrive.left - ((keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) + touchDrive.right);
+
+        const jacksDown = m.type === 'jcb' && (s.jackLeft > 0.5 || s.jackRight > 0.5);
+        const gearRatios = [0.28, 0.48, 0.72, 1.0];
+        const maxSpeed = m.type === 'jcb' ? (s.fourWD ? 15.5 : 18.5) * gearRatios[selectedGear-1] : 5.4;
+
+        if (!jacksDown) {
+          s.speed += (fwdInput * maxSpeed - s.speed) * 4.8 * dt;
+        } else {
+          s.speed *= 0.78;
+          if (Math.abs(fwdInput) > 0.1 && Math.random() < 0.04) {
+            showToast('WARNING: Raise Hydraulic Stabilizer Jacks (Space) before driving!');
+          }
+        }
+
+        if (m.type === 'jcb') {
+          if (m.pedalGas) m.pedalGas.rotation.x += ((keys['KeyW'] ? 0.35 : 0) - m.pedalGas.rotation.x) * Math.min(1, dt * 14);
+          if (m.pedalBrake) m.pedalBrake.rotation.x += ((keys['KeyS'] ? 0.35 : 0) - m.pedalBrake.rotation.x) * Math.min(1, dt * 14);
+          s.steer += (turnInput * 0.48 - s.steer) * 8.5 * dt;
+          if (Math.abs(s.speed) > 0.08) {
+            m.root.rotation.y += s.steer * (s.speed / maxSpeed) * 1.65 * dt;
+          }
+          m.wheels.forEach((w) => { w.rotation.x += s.speed * dt * 1.35; });
+        } else {
+          m.root.rotation.y += turnInput * 1.18 * dt;
+        }
+
+        // Soft-terrain traction and wheel-ground response: the loader can climb soil piles.
+        const terrainNow=soilHeightAt(m.root.position.x,m.root.position.z);
+        const localSlope=Math.abs(mountainHeightAt(m.root.position.x+Math.sin(m.root.rotation.y)*2,m.root.position.z+Math.cos(m.root.rotation.y)*2)-mountainHeightAt(m.root.position.x-Math.sin(m.root.rotation.y)*2,m.root.position.z-Math.cos(m.root.rotation.y)*2));
+        const traction=terrainNow>0.12?Math.max(.48,1-terrainNow*.013):1;
+        if(terrainNow>0.12) s.speed*=Math.pow(.995,dt*60);
+        if(localSlope>1.15 && s.jackLeft<.25 && s.jackRight<.25){s.speed*=Math.pow(.975,dt*60);m.root.rotation.z+=(Math.sign(Math.sin(m.root.rotation.y))*Math.min(.16,localSlope*.008)-m.root.rotation.z)*Math.min(1,dt*1.5);}
+        const nextX = m.root.position.x + Math.sin(m.root.rotation.y) * s.speed * dt * traction;
+        const nextZ = m.root.position.z + Math.cos(m.root.rotation.y) * s.speed * dt * traction;
+        let blocked = false;
+        for (const col of worldColliders) {
+          if (Math.hypot(nextX - col.x, nextZ - col.z) < col.r + 2.2) {
+            blocked = true;
+            s.speed *= -0.25;
+            break;
+          }
+        }
+        if (!blocked) {
+          m.root.position.x = Math.max(-230, Math.min(230, nextX));
+          m.root.position.z = Math.max(-230, Math.min(230, nextZ));
+        }
+        const mountainY=mountainHeightAt(m.root.position.x,m.root.position.z);
+        const groundY=Math.max(soilHeightAt(m.root.position.x,m.root.position.z),mountainY);
+        const deckHeight=flyoverHeightAt(m.root.position.x,m.root.position.z);
+        const onDeck=deckHeight>0.05;
+        // Ground-level vehicles stay on the lower road beneath the elevated deck. Only enter a ramp at its actual end.
+        const nearRamp=(m.root.position.z<rampStartZ+5 || m.root.position.z>rampEndZ-5) && Math.abs(m.root.position.x-flyoverX)<flyoverHalfW+1;
+        const safelyUnderDeck=onDeck && deckHeight>m.root.position.y+2.35 && !nearRamp;
+        let naturalGround=mountainY; for(const dm of dirtMounds){const dx=(m.root.position.x-dm.x)/(dm.radius*1.25),dz=(m.root.position.z-dm.z)/(dm.radius*1.15),q=dx*dx+dz*dz;if(q<1)naturalGround=Math.max(naturalGround,dm.h*Math.sqrt(Math.max(0,1-q)));}
+        const targetRoadY=(onDeck && !safelyUnderDeck && (m.root.position.y>1.0 || nearRamp))?groundY:naturalGround;
+        m.root.position.y += (targetRoadY-m.root.position.y)*Math.min(1,dt*(onDeck?8:5));
+        // Water is deep: the loader becomes partially submerged, loses traction, then recovers on leaving.
+        let inWater=false; for(const w of waterReservoirs){
+          if(w.userData.isRiver){const ss=w.userData.samples||[];for(let ri=1;ri<ss.length;ri++){const a=ss[ri-1],b=ss[ri],vx=b.x-a.x,vz=b.z-a.z,t=THREE.MathUtils.clamp(((m.root.position.x-a.x)*vx+(m.root.position.z-a.z)*vz)/(vx*vx+vz*vz||1),0,1);if(Math.hypot(m.root.position.x-(a.x+vx*t),m.root.position.z-(a.z+vz*t))<w.userData.width*.82){inWater=true;break;}}}
+          else {const dx=(m.root.position.x-w.position.x)/(w.scale.x||1),dz=(m.root.position.z-w.position.z)/(w.scale.y||1);if(dx*dx+dz*dz<.72)inWater=true;}
+          if(inWater)break;
+        }
+        if(inWater){m.root.position.y+=( -1.05-m.root.position.y)*Math.min(1,dt*1.7);s.speed*=Math.pow(.91,dt*60);if(Math.random()<.008)showToast('Deep water — reverse toward the bank!');}
+        else if(m.root.position.y<0){m.root.position.y+=(Math.max(0,mountainY)-m.root.position.y)*Math.min(1,dt*2.5);}
+        const ahead=soilHeightAt(m.root.position.x+Math.sin(m.root.rotation.y)*1.7,m.root.position.z+Math.cos(m.root.rotation.y)*1.7);
+        const behind=soilHeightAt(m.root.position.x-Math.sin(m.root.rotation.y)*1.7,m.root.position.z-Math.cos(m.root.rotation.y)*1.7);
+        m.root.rotation.x += (Math.atan2(behind-ahead,3.4)-m.root.rotation.x)*Math.min(1,dt*3.5);
+        m.root.rotation.z += (0-m.root.rotation.z)*Math.min(1,dt*4);
+
+        let hydroActivity = 0;
+        const hSpeed = 0.85 * dt;
+
+        if (m.type === 'jcb') {
+          if (keys['KeyI']) { s.loaderHeight = Math.min(1, s.loaderHeight + hSpeed); hydroActivity = 1; }
+          if (keys['KeyK']) { s.loaderHeight = Math.max(0, s.loaderHeight - hSpeed); hydroActivity = 1; }
+          if (keys['KeyJ']) { s.rearSwing = Math.min(1.5, s.rearSwing + hSpeed); hydroActivity = 1; }
+          if (keys['KeyL']) { s.rearSwing = Math.max(-1.5, s.rearSwing - hSpeed); hydroActivity = 1; }
+          if (keys['KeyU']) { s.rearBoom = Math.min(0.95, s.rearBoom + hSpeed); hydroActivity = 1; }
+          if (keys['KeyO']) { s.rearBoom = Math.max(-0.3, s.rearBoom - hSpeed); hydroActivity = 1; }
+          if (keys['KeyT']) { s.rearStick = Math.min(1.1, s.rearStick + hSpeed); hydroActivity = 1; }
+          if (keys['KeyG']) { s.rearStick = Math.max(-0.4, s.rearStick - hSpeed); hydroActivity = 1; }
+          if (keys['KeyN']) { s.loaderTilt = Math.max(-0.6, s.loaderTilt - hSpeed); s.rearBucket = Math.max(-0.7, s.rearBucket - hSpeed); hydroActivity = 1; }
+          if (keys['KeyM']) { s.loaderTilt = Math.min(0.8, s.loaderTilt + hSpeed); s.rearBucket = Math.min(1.15, s.rearBucket + hSpeed); hydroActivity = 1; }
+        } else {
+          if (keys['KeyJ']) { s.swing += hSpeed * 1.2; hydroActivity = 1; }
+          if (keys['KeyL']) { s.swing -= hSpeed * 1.2; hydroActivity = 1; }
+          if (keys['KeyI']) { s.boom = Math.max(-0.45, s.boom - hSpeed); hydroActivity = 1; }
+          if (keys['KeyK']) { s.boom = Math.min(0.65, s.boom + hSpeed); hydroActivity = 1; }
+          if (keys['KeyU']) { s.stick = Math.max(-0.4, s.stick - hSpeed); hydroActivity = 1; }
+          if (keys['KeyO']) { s.stick = Math.min(1.15, s.stick + hSpeed); hydroActivity = 1; }
+          if (keys['KeyN']) { s.bucket = Math.max(-0.8, s.bucket - hSpeed); hydroActivity = 1; }
+          if (keys['KeyM']) { s.bucket = Math.min(1.2, s.bucket + hSpeed); hydroActivity = 1; }
+        }
+
+        // Fuel use scales with driving load and hydraulic work.
+        const driveLoad = Math.min(1, Math.abs(s.speed) / Math.max(1,maxSpeed));
+        const fuelUsePerSecond = 0.012 + driveLoad * 0.095 + hydroActivity * 0.075;
+        fuelLevel = Math.max(0, fuelLevel - fuelUsePerSecond * dt);
+        if (fuelLevel < 20 && Math.random() < 0.012) showToast('LOW FUEL — find the glowing fuel station (E)');
+        if (fuelLevel <= 0.01 && Math.abs(s.speed) < 0.25) showToast('OUT OF FUEL — refuel at the marked station');
+
+        machines.forEach((mach) => {
+          mach.updateVisuals(dt, timeSec);
+          if (mach.dashButtons) mach.dashButtons.forEach((b) => {
+            b.material.emissiveIntensity = timeMode === 2 ? 2.6 : 0.18;
+          });
+        });
+
+        const tipPos = new THREE.Vector3();
+        m.bucketTipObj.getWorldPosition(tipPos);
+        const frontPos = new THREE.Vector3();
+        if (m.frontBucketObj) m.frontBucketObj.getWorldPosition(frontPos);
+
+        dirtMounds.forEach((dm) => {
+          const d1 = Math.hypot(tipPos.x - dm.x, tipPos.z - dm.z);
+          const d2 = m.frontBucketObj ? Math.hypot(frontPos.x - dm.x, frontPos.z - dm.z) : 999;
+          if ((d1 < dm.radius && tipPos.y < 1.35) || (d2 < dm.radius && frontPos.y < 1.25)) {
+            if (s.dirtLoad < 100) {
+              s.dirtLoad = Math.min(100, s.dirtLoad + 48 * dt);
+              if (activeMission === 'trench' && jacksDown && !taskDone.trench) {
+                trenchProgress = Math.min(100, trenchProgress + 28 * dt);
+                if (trenchProgress >= 100) { taskDone.trench = true; addCredits(500,'Trench excavation completed'); }
+                else updateTaskBoard();
+              }
+              if (Math.random() < 0.28) spawnSoilParticles(d1 < d2 ? tipPos : frontPos, 3);
+            }
+          }
+        });
+
+        if (dumpTruck && s.dirtLoad > 4) {
+          const t1 = Math.hypot(tipPos.x - dumpTruck.position.x, tipPos.z - dumpTruck.position.z);
+          const t2 = m.frontBucketObj ? Math.hypot(frontPos.x - dumpTruck.position.x, frontPos.z - dumpTruck.position.z) : 999;
+          if ((t1 < 4.5 && tipPos.y > 2.1) || (t2 < 4.5 && frontPos.y > 2.1)) {
+            const dumped = Math.min(s.dirtLoad, 65 * dt);
+            s.dirtLoad -= dumped;
+            if (Math.random() < 0.35) spawnSoilParticles(t1 < t2 ? tipPos : frontPos, 4);
+            siteCash += Math.round(dumped * 2.5);
+            document.getElementById('cash-val').textContent = siteCash.toLocaleString();
+            if (activeMission === 'loading') {
+              truckLoadScore = Math.min(100, truckLoadScore + dumped * 0.4);
+              if (truckBedSoil) truckBedSoil.scale.y = Math.max(0.05, truckLoadScore / 100);
+              if (truckLoadScore >= 100 && !taskDone.load) { taskDone.load = true; addCredits(700,'Dump truck loading completed'); }
+              else updateTaskBoard();
+              document.getElementById('mission-text').textContent =
+                truckLoadScore >= 100
+                  ? 'TRUCK FULL (+$500 Bonus)! Keep Loading!'
+                  : `Dig Mounds & Dump into Truck (${Math.round(truckLoadScore)}%)`;
+            }
+          }
+        }
+
+        const speedKmh = Math.abs(s.speed * 3.6);
+        const rpm = Math.round(920 + (speedKmh / 45) * 1650 + hydroActivity * 480);
+        const psi = Math.round(2450 + hydroActivity * 980 + (jacksDown ? 250 : 0));
+
+        document.getElementById('load-pct').textContent = Math.round(s.dirtLoad);
+        document.getElementById('hud-psi').textContent = psi;
+
+        const gearEl = document.getElementById('gear-ind');
+        if (jacksDown) gearEl.textContent = 'P';
+        else if (s.speed < -0.25) gearEl.textContent = 'R';
+        else gearEl.textContent = String(selectedGear);
+
+        const jackLamp = document.getElementById('lamp-jack');
+        if (jacksDown) {
+          jackLamp.className = 'px-2 py-0.5 rounded bg-red-600/90 text-white font-bold text-[10px] border border-red-400 warn-blink';
+        } else {
+          jackLamp.className = 'px-2 py-0.5 rounded bg-slate-800 text-slate-500 font-bold text-[10px] border border-white/5';
+        }
+
+        drawMeterBoard(rpm, speedKmh, jacksDown, fuelLevel);
+        if (m.dashScreenTex) m.dashScreenTex.needsUpdate = true;
+
+        soundEngine.update(dt, s.speed / maxSpeed, s.speed < -0.35, hydroActivity);
+      }
+
+      function updateCamera() {
+        const m = machines[activeMachineIdx];
+        const targetPos = new THREE.Vector3();
+        soundEngine.setCabinMode(cameraMode === 1);
+        if (walkingMode) { const focus=player.position.clone().add(new THREE.Vector3(0,1.35,0)); const behind=new THREE.Vector3(Math.sin(player.rotation.y)*-5,3.0,Math.cos(player.rotation.y)*-5); camera.position.lerp(focus.clone().add(behind),.18);camera.lookAt(focus); return; }
+        if (cameraMode === 0) {
+          m.root.getWorldPosition(targetPos);
+          targetPos.y += 2.1;
+          const cx = targetPos.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
+          const cy = targetPos.y + Math.sin(camPitch) * camDist;
+          const cz = targetPos.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
+          camera.position.lerp(new THREE.Vector3(cx, Math.max(0.85, cy), cz), 0.14);
+          camera.lookAt(targetPos);
+        } else if (cameraMode === 1) {
+          const host = m.cabGroup || m.upperHouse || m.root;
+          host.updateMatrixWorld(true);
+          const speed = m.state.speed || 0;
+          const accel = (speed - previousVehicleSpeed) * 0.018;
+          const targetInertia = THREE.MathUtils.clamp(-accel, -0.06, 0.07);
+          cameraInertiaZ += (targetInertia - cameraInertiaZ) * 0.12;
+          previousVehicleSpeed = speed;
+          const baseOffset = (m.type === 'jcb' && m.state.rearViewActive) ? m.cabRearOffset : m.cabFrontOffset;
+          const camLocal = baseOffset.clone();
+          camLocal.z += cameraInertiaZ;
+          const camWorld = camLocal.applyMatrix4(host.matrixWorld);
+          camera.position.copy(camWorld);
+          const lookLocal = m.type === 'jcb' && m.state.rearViewActive
+            ? new THREE.Vector3(0, -0.55, -7.5)
+            : new THREE.Vector3(0, -0.10, 14.5);
+          const lookWorld = lookLocal.applyMatrix4(host.matrixWorld);
+          const forward = lookWorld.clone().sub(camWorld).normalize();
+          const yaw = cabLookYaw;
+          const pitch = cabLookPitch;
+          const rotated = forward.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+          rotated.applyAxisAngle(new THREE.Vector3(1, 0, 0), pitch);
+          camera.lookAt(camWorld.clone().add(rotated.multiplyScalar(12)));
+          camera.rotation.z += -(m.state.steer || 0) * 0.08;
+        } else if (cameraMode === 2) {
+          m.bucketTipObj.getWorldPosition(targetPos);
+          const offset = new THREE.Vector3(4.2, 2.8, 4.2);
+          camera.position.lerp(targetPos.clone().add(offset), 0.12);
+          camera.lookAt(targetPos);
+        }
+      }
+
+      function updateSideMirrors() {
+        try {
+          const m = machines[activeMachineIdx];
+          if (!m || !m.mirrorFaces || !m.mirrorFaces.length || !renderer) return;
+          const host = m.cabGroup || m.root;
+          host.updateMatrixWorld(true);
+          const mirrorPos = new THREE.Vector3(0, 0.28, 0.78).applyMatrix4(host.matrixWorld);
+          const rearTarget = new THREE.Vector3(0, 0.1, -12).applyMatrix4(host.matrixWorld);
+          mirrorCamera.position.copy(mirrorPos);
+          mirrorCamera.up.set(0, 1, 0);
+          mirrorCamera.lookAt(rearTarget);
+          const oldTarget = renderer.getRenderTarget();
+          renderer.setRenderTarget(mirrorTarget);
+          renderer.render(scene, mirrorCamera);
+          renderer.setRenderTarget(oldTarget);
+          m.mirrorFaces.forEach(face => {
+            face.material.map = mirrorTarget.texture;
+            face.material.needsUpdate = true;
+          });
+          if (m.rearMonitor) {
+            m.rearMonitor.material.map = mirrorTarget.texture;
+            m.rearMonitor.material.needsUpdate = true;
+          }
+        } catch (err) {
+          // Keep main 3D loop running even if offscreen mirror pass is skipped
+        }
+      }
+
+      document.getElementById('start-btn').addEventListener('click', () => {
+        document.getElementById('start-overlay').style.display = 'none';
+        soundEngine.init();
+        renderHydraulicUI();
+        window.focus(); // Ensure window/canvas captures key events immediately
+        showToast('Engine Started! WASD Drive • Gears 1-4 • X Lights • E Refuel • Q Side-Shift • U/O Boom • T/G Dipper Arm, 5 for Camera, V for Rear Backhoe View, Enter to Exit/Enter');
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      renderHydraulicUI();
+      updateTaskBoard();
+
+      let lastTime = performance.now();
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        try {
+          updateSimulation(dt, now * 0.001);
+          waterReservoirs.forEach((w, i) => {
+            w.position.y = w.userData.baseY + Math.sin(now * 0.0018 + w.userData.phase) * 0.018;
+            w.material.roughness = 0.14 + (Math.sin(now * 0.0012 + i) + 1) * 0.035;
+            if(w.userData.isRiver && w.userData.flowGeom){
+              const attr=w.userData.flowGeom.getAttribute('position'),base=w.userData.basePositions,t=now*.001*w.userData.flowSpeed;
+              for(let k=0;k<attr.count;k++){const x=base[k*3],z=base[k*3+2],phase=x*.11+z*.08-t;attr.setY(k,base[k*3+1]+Math.sin(phase)*.075+Math.sin(phase*1.9+1.2)*.028);}
+              attr.needsUpdate=true;w.userData.flowGeom.computeVertexNormals();
+            }
+          });
+          if(window.__lotusLights) window.__lotusLights.forEach((lm,i)=>lm.material.color.setHSL((now*.000055+i*.075)%1,.9,.62));
+          if (rainOn) {
+            const posAttr = rainGeo.getAttribute('position');
+            const mCam = machines[activeMachineIdx].root.position;
+            for (let i = 0; i < rainCount; i++) {
+              let px = posAttr.getX(i);
+              let py = posAttr.getY(i) - 28 * dt;
+              let pz = posAttr.getZ(i) + 4.5 * dt;
+              if (py < 0.1) {
+                px = mCam.x + (Math.random() - 0.5) * 75;
+                py = 26 + Math.random() * 12;
+                pz = mCam.z + (Math.random() - 0.5) * 75;
+              }
+              posAttr.setXYZ(i, px, py, pz);
+            }
+            posAttr.needsUpdate = true;
+          }
+          updateParticles(dt);
+          updateCamera();
+          updateMinimap();
+          updateTraffic(dt, now * 0.001);
+          updateSideMirrors();
+        } catch (e) {
+          console.error('Frame update error:', e);
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      animate(performance.now());
+    });
+  </script>
+</body>
+</html>
